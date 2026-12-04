@@ -371,7 +371,24 @@ export const IMMERSIVE_POLICY: Record<string, GameImmersivePolicy> = {
   tennis: {kind:'pad',layout:'banded',logical:{w:960,h:540},dirs:{left:{mode:'hold',mapsTo:'A / ← 左移'},right:{mode:'hold',mapsTo:'D / → 右移'},up:{mode:'hold',mapsTo:'W / ↑ 上移'},down:{mode:'hold',mapsTo:'S / ↓ 下移'}},actions:[{label:'击',mapsTo:'空格 发球/击球',mode:'hold'}],notes:'建议横屏，方向移动+击球，滑条调落点；提示可开关。'},
   mahjong: {kind:'touch',layout:'banded',logical:{w:920,h:680},notes:'棋牌触控点牌、吃碰杠胡按钮；手牌换行与页面滚动，不使用动作Pad。'},
   go: {kind:'touch',layout:'banded',logical:{w:450,h:450},notes:'触控落子，提示只高亮；停一手、认输与重开均可点选。'},
+  chess: { kind: 'touch', layout: 'banded', logical: { w: 8, h: 8 }, notes: '触控点选走子，提示只高亮合法着；可人机或本机双人。不强加方向键。' },
+  tiaoqi: { kind: 'touch', layout: 'banded', logical: { w: 620, h: 560 }, notes: '触控点选棋子与落点，提示只高亮；不强加方向键。' },
+  'alley-shot': { kind: 'touch', layout: 'banded', logical: { w: 640, h: 360 }, notes: '拖动瞄准或滑条调角度力度，按钮投篮；提示画参考弧，不代投。' },
+  'garden-putt': { kind: 'touch', layout: 'banded', logical: { w: 720, h: 420 }, notes: '停稳后拖动瞄准松开推杆；参考线不代推。建议横屏。' },
+  'eave-run': {
+    kind: 'pad',
+    layout: 'overlay',
+    logical: { w: 840, h: 320 },
+    dirs: {
+      up: { mode: 'tap', mapsTo: '空格 / ↑ / W 跳跃' },
+      down: { mode: 'hold', mapsTo: '↓ / S 滑铲' },
+    },
+    actions: [{ label: '跳', mapsTo: '跳跃', mode: 'tap' }],
+    notes: '自动向前跑；跳跃过缺口和灯笼，滑铲过低梁。建议横屏。',
+  },
+  'table-hockey': { kind: 'touch', layout: 'banded', logical: { w: 840, h: 480 }, notes: '左右半场各拖己方球拍，可同时两指；键盘 WASD / 方向键亦可。建议横屏，不强加方向键。' },
 };
+
 
 export const GAME_SOURCE_FILES: Record<string, string> = {
   tetris: 'src/games/tetris.tsx',
@@ -428,4 +445,11 @@ export const GAME_SOURCE_FILES: Record<string, string> = {
   pool: 'src/games/CueTable.tsx',
   snooker: 'src/games/CueTable.tsx',
   tennis: 'src/games/tennis.tsx',
+  chess: 'src/games/chess.tsx',
+  tiaoqi: 'src/games/tiaoqi.tsx',
+  'alley-shot': 'src/games/alleyShot.tsx',
+  'garden-putt': 'src/games/gardenPutt.tsx',
+  'eave-run': 'src/games/eaveRun.tsx',
+  'table-hockey': 'src/games/tableHockey.tsx',
 };
+

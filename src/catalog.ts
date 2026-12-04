@@ -53,6 +53,12 @@ import Mahjong from './games/mahjong';
 import Pool from './games/pool';
 import Snooker from './games/snooker';
 import Tennis from './games/tennis';
+import Chess from './games/chess';
+import Tiaoqi from './games/tiaoqi';
+import AlleyShot from './games/alleyShot';
+import GardenPutt from './games/gardenPutt';
+import EaveRun from './games/eaveRun';
+import TableHockey from './games/tableHockey';
 
 export const GAME_CATEGORIES = [
   { id: 'classic', label: '经典桌面' },
@@ -136,6 +142,12 @@ export const games: OfficialGameEntry[] = [
   { slug: 'pool', category: 'sports', title: '8球·简化版', site: '桌球单双色分组，人机或本机双人', tip: '停稳再击杆，犯规手中球；清组后合法黑8取胜，提示只建议瞄准。', canvasId: '892764b2-cea5-43ae-a3b2-73456cd58b61', component: Pool, saves: '仅当前页面保留单局，不新增存档键，刷新重开。' },
   { slug: 'snooker', category: 'sports', title: '6红球斯诺克·简化版', site: '红彩交替，黄到黑清彩计分', tip: '先打红球再指定彩球；彩球复位，犯规至少罚4分。', canvasId: '936b8acd-6468-48fb-9753-3a30dfbc3e87', component: Snooker, saves: '仅当前页面保留比分与单局，刷新重开。' },
   { slug: 'tennis', category: 'sports', title: '小场网球·抢七', site: '俯视人机，7分净胜2', tip: '移动到位再挥拍，注意落地与球高；可开预测落点参考，不自动接球。', canvasId: 'd6e09ca8-70ce-4e3b-9bb8-318ee13a405b', component: Tennis, saves: '仅当前页面保留抢七比分，不新增存档键，刷新重开。' },
+  { slug: 'chess', category: 'board', title: '国际象棋', site: '标准棋盘人机或本机双人，合法提示一步', tip: '先看王的安全再出动；提示只高亮合法着，不会代走。', canvasId: 'cbc75b39-bda9-42ab-ba15-9844cf0cf424', component: Chess, saves: '仅当前页面保留棋局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'tiaoqi', category: 'board', title: '跳棋', site: '六角星二人简化，人机或本机双人', tip: '能连跳就连跳；提示只高亮，不会代跳。', canvasId: '59b8c99a-a720-417d-b96e-c90b5b8a4a94', component: Tiaoqi, saves: '仅当前页面保留棋局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'alley-shot', category: 'sports', title: '巷口投篮', site: '计分投篮，可轮流双人', tip: '看篮筐高低再调整角度和力度；参考弧不是必进。', canvasId: '101ac3f1-fd5b-4638-9f6e-b1659e12eb51', component: AlleyShot, saves: '本机 localStorage 键 alley-shot-save，保存已解锁关卡、星级和最高分，不跨设备同步。存储不可用时仍可游玩，只是刷新后进度不会保留。' },
+  { slug: 'garden-putt', category: 'sports', title: '花园推杆', site: '短洞迷你高尔夫，轮流双人', tip: '停稳再推，沙坑更涩；参考线不会代推。', canvasId: 'dd25206a-f249-4d54-a2ab-54f35a303c1a', component: GardenPutt, saves: '本机 localStorage 键 garden-putt-save，保存已解锁关卡、星级和最高分，不跨设备同步。存储不可用时仍可游玩，只是刷新后进度不会保留。' },
+  { slug: 'eave-run', category: 'arcade', title: '屋檐疾走', site: '短程屋檐跑酷，跳跃与滑铲', tip: '缺口和灯笼要跳，低梁要铲；提示只标危险，不代跳。', canvasId: '90a2f6bf-9d3e-4af4-bb01-6522d02973ea', component: EaveRun, saves: '本机 localStorage 键 eave-run-save，保存已解锁关卡、星级和最高分，不跨设备同步。存储不可用时仍可游玩，只是刷新后进度不会保留。' },
+  { slug: 'table-hockey', category: 'sports', title: '对桌冰球', site: '同机双人空气冰球，亦可人机', tip: '一人一边拖拍，挡住来球再反击；站位提示不会自动挡。', canvasId: '8bffeaef-20da-491c-8c1b-e72e2fd46774', component: TableHockey, saves: '本机 localStorage 键 table-hockey-save，保存已解锁人机档位、星级和最高分，不跨设备同步。存储不可用时仍可游玩，只是刷新后进度不会保留。' },
 ];
 
 export const bonus: GameEntry[] = [
@@ -152,3 +164,4 @@ export function findGame(slug: string | undefined): GameEntry | undefined {
 export function gamesInCategory(id: GameCategoryId): OfficialGameEntry[] {
   return games.filter((g: OfficialGameEntry) => g.category === id);
 }
+
