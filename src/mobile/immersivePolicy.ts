@@ -387,6 +387,34 @@ export const IMMERSIVE_POLICY: Record<string, GameImmersivePolicy> = {
     notes: '自动向前跑；跳跃过缺口和灯笼，滑铲过低梁。建议横屏。',
   },
   'table-hockey': { kind: 'touch', layout: 'banded', logical: { w: 840, h: 480 }, notes: '左右半场各拖己方球拍，可同时两指；键盘 WASD / 方向键亦可。建议横屏，不强加方向键。' },
+  'hue-follow': { kind: 'touch', layout: 'banded', logical: { w: 880, h: 600 }, notes: '触控点牌与出牌、摸牌、换色按钮；同机双人轮流，不强加方向键。' },
+  'lily-cross': {
+    kind: 'pad',
+    layout: 'overlay',
+    logical: { w: 396, h: 528 },
+    dirs: {
+      left: { mode: 'tap', mapsTo: '← / A 左跳' },
+      right: { mode: 'tap', mapsTo: '→ / D 右跳' },
+      up: { mode: 'tap', mapsTo: '↑ / W 上跳' },
+      down: { mode: 'tap', mapsTo: '↓ / S 下跳' },
+    },
+    notes: '一格一跳穿过车道与浮木。建议竖屏。',
+  },
+  'ledge-hop': {
+    kind: 'pad',
+    layout: 'overlay',
+    logical: { w: 840, h: 360 },
+    dirs: {
+      left: { mode: 'hold', mapsTo: '← / A 左移' },
+      right: { mode: 'hold', mapsTo: '→ / D 右移' },
+      up: { mode: 'tap', mapsTo: '空格 / ↑ / W 跳跃' },
+    },
+    actions: [{ label: '跳', mapsTo: '跳跃', mode: 'tap' }],
+    notes: '短关平台跑酷，左右移动并跳跃。建议横屏。',
+  },
+  'pin-bowl': { kind: 'touch', layout: 'banded', logical: { w: 420, h: 640 }, notes: '拖动瞄准与力度，按钮或松手投球；滑条亦可。不强加方向键。' },
+  'open-cell': { kind: 'touch', layout: 'banded', logical: { w: 7, h: 5 }, notes: '点选与移动纸牌，棋盘过长时可滚动。不强加方向键。' },
+
 };
 
 
@@ -451,5 +479,9 @@ export const GAME_SOURCE_FILES: Record<string, string> = {
   'garden-putt': 'src/games/gardenPutt.tsx',
   'eave-run': 'src/games/eaveRun.tsx',
   'table-hockey': 'src/games/tableHockey.tsx',
+  'hue-follow': 'src/games/hueFollow.tsx',
+  'lily-cross': 'src/games/lilyCross.tsx',
+  'ledge-hop': 'src/games/ledgeHop.tsx',
+  'pin-bowl': 'src/games/pinBowl.tsx',
+  'open-cell': 'src/games/openCell.tsx',
 };
-
