@@ -25,7 +25,7 @@ describe('immersive policy covers the catalog', () => {
     const slugs = allEntries.map((g) => g.slug).sort();
     const policySlugs = Object.keys(IMMERSIVE_POLICY).sort();
     expect(policySlugs).toEqual(slugs);
-    expect(slugs).toHaveLength(54);
+    expect(slugs).toHaveLength(60);
   });
 
   it('only TinyLang skips fullscreen', () => {
@@ -100,3 +100,4 @@ describe('playfield fit on phone frames', () => {
     }
   });
 });
+
