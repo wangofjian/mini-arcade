@@ -59,6 +59,11 @@ import AlleyShot from './games/alleyShot';
 import GardenPutt from './games/gardenPutt';
 import EaveRun from './games/eaveRun';
 import TableHockey from './games/tableHockey';
+import HueFollow from './games/hueFollow';
+import LilyCross from './games/lilyCross';
+import LedgeHop from './games/ledgeHop';
+import PinBowl from './games/pinBowl';
+import OpenCell from './games/openCell';
 
 export const GAME_CATEGORIES = [
   { id: 'classic', label: '经典桌面' },
@@ -148,6 +153,11 @@ export const games: OfficialGameEntry[] = [
   { slug: 'garden-putt', category: 'sports', title: '花园推杆', site: '短洞迷你高尔夫，轮流双人', tip: '停稳再推，沙坑更涩；参考线不会代推。', canvasId: 'dd25206a-f249-4d54-a2ab-54f35a303c1a', component: GardenPutt, saves: '本机 localStorage 键 garden-putt-save，保存已解锁关卡、星级和最高分，不跨设备同步。存储不可用时仍可游玩，只是刷新后进度不会保留。' },
   { slug: 'eave-run', category: 'arcade', title: '屋檐疾走', site: '短程屋檐跑酷，跳跃与滑铲', tip: '缺口和灯笼要跳，低梁要铲；提示只标危险，不代跳。', canvasId: '90a2f6bf-9d3e-4af4-bb01-6522d02973ea', component: EaveRun, saves: '本机 localStorage 键 eave-run-save，保存已解锁关卡、星级和最高分，不跨设备同步。存储不可用时仍可游玩，只是刷新后进度不会保留。' },
   { slug: 'table-hockey', category: 'sports', title: '对桌冰球', site: '同机双人空气冰球，亦可人机', tip: '一人一边拖拍，挡住来球再反击；站位提示不会自动挡。', canvasId: '8bffeaef-20da-491c-8c1b-e72e2fd46774', component: TableHockey, saves: '本机 localStorage 键 table-hockey-save，保存已解锁人机档位、星级和最高分，不跨设备同步。存储不可用时仍可游玩，只是刷新后进度不会保留。' },
+  { slug: 'hue-follow', category: 'board', title: '花色出牌', site: '跟色或跟点，可人机或同机双人', tip: '对得上花色、点数或同类特殊牌就能出；换色后指定新花色。提示只建议，不代出。', canvasId: '7c2a91e4-5b6d-4f18-9e3a-2d8c4b17a6f0', component: HueFollow },
+  { slug: 'lily-cross', category: 'arcade', title: '青蛙过河', site: '穿越车道与河面浮木', tip: '一格一跳，先躲车再踏浮木，占满对岸莲叶。提示只标方向，不代跳。', canvasId: 'a14e8c20-9f3b-4d6a-8c71-5e2b90d4f3a8', component: LilyCross, saves: '本机 localStorage 键 lily-cross-save，保存已解锁关卡、星级和最高分，不跨设备同步。存储不可用时仍可游玩，只是刷新后进度不会保留。' },
+  { slug: 'ledge-hop', category: 'arcade', title: '短平台跳跃', site: '短关平台跑酷，移动与跳跃', tip: '左右跑、跳过缺口和尖刺，到达旗子即可。提示只标前方缺口，不代跳。', canvasId: '3d9f6b12-8a4c-4e7f-b201-6c5d8e9a4b73', component: LedgeHop, saves: '本机 localStorage 键 ledge-hop-save，保存已解锁关卡、星级和最高分，不跨设备同步。存储不可用时仍可游玩，只是刷新后进度不会保留。' },
+  { slug: 'pin-bowl', category: 'sports', title: '保龄球', site: '十局计分，可单人或轮流双人', tip: '拖动瞄准再投球；全中与补中按常规加算。参考线不代投。', canvasId: 'e58c2d7a-1b4f-4c93-9d60-8a7e3f21c5b4', component: PinBowl },
+  { slug: 'open-cell', category: 'classic', title: '空当接龙', site: '八列、四空位、四归位，可撤销', tip: '异色降序叠放，同花从 A 归位。提示只建议一步，不代走。', canvasId: 'b6f0d3a9-2c71-4e85-a14b-9d3e7c8f2056', component: OpenCell },
 ];
 
 export const bonus: GameEntry[] = [
@@ -164,4 +174,3 @@ export function findGame(slug: string | undefined): GameEntry | undefined {
 export function gamesInCategory(id: GameCategoryId): OfficialGameEntry[] {
   return games.filter((g: OfficialGameEntry) => g.category === id);
 }
-
