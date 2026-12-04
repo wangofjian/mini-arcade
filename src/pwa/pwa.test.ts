@@ -14,6 +14,7 @@ import { isIosSafari, isStandaloneDisplay, shouldShowInstallPrompt, shouldShowUp
 
 describe('PWA 预缓存范围', () => {
   it('预缓存大厅文档、hashed 资产、manifest 与图标，排除 SW 与 source map', () => {
+    expect(FALLBACK_DOC).toBe('/');
     expect(shouldPrecachePath('/index.html')).toBe(true);
     expect(shouldPrecachePath('/')).toBe(true);
     expect(shouldPrecachePath('/assets/index-abc.js')).toBe(true);
@@ -26,7 +27,7 @@ describe('PWA 预缓存范围', () => {
     expect(shouldPrecachePath('/assets/index-abc.js.map')).toBe(false);
   });
 
-  it('从构建产物列表选出 URL，并始终带上离线回退文档', () => {
+  it('从构建产物列表选出 URL，并始终带上离线回退文档 /', () => {
     const urls = selectPrecacheUrls([
       'index.html',
       'assets/index-abc.js',
@@ -36,12 +37,14 @@ describe('PWA 预缓存范围', () => {
       'icons/icon-192.png',
     ]);
     expect(urls).toEqual([
+      '/',
       '/assets/index-abc.js',
       '/icons/icon-192.png',
-      '/index.html',
       '/manifest.webmanifest',
     ]);
+    expect(urls).not.toContain('/index.html');
     expect(toPrecacheUrl('index.html')).toBe(FALLBACK_DOC);
+    expect(toPrecacheUrl('index.html')).toBe('/');
   });
 });
 
@@ -63,7 +66,7 @@ describe('PWA 不缓存 /api 与 WebSocket', () => {
 });
 
 describe('PWA 导航回退与生成脚本', () => {
-  it('导航请求离线回退到缓存的 index.html，普通 GET 走 cache-first', () => {
+  it('导航请求离线回退到缓存的文档，普通 GET 走 cache-first', () => {
     expect(planFetch({ method: 'GET', pathname: '/games/tetris', mode: 'navigate' })).toBe('navigate');
     expect(planFetch({ method: 'GET', pathname: '/games/tetris-vs', destination: 'document' })).toBe('navigate');
     expect(planFetch({ method: 'GET', pathname: '/assets/index-abc.js' })).toBe('cache-first');
@@ -71,18 +74,35 @@ describe('PWA 导航回退与生成脚本', () => {
   });
 
   it('生成的 SW 预缓存列表正确，并对 /api 与 WS 直接放行、不用成功响应写入缓存', () => {
-    const body = renderServiceWorker('abc123', ['/index.html', '/assets/app.js']);
+    const body = renderServiceWorker('abc123', ['/', '/assets/app.js']);
     expect(cacheNameFor('abc123')).toBe('mini-arcade-abc123');
-    expect(body).toContain('/index.html');
+    expect(body).toContain('const FALLBACK_DOC = "/"');
     expect(body).toContain('/assets/app.js');
     expect(body).toContain("path === '/api' || path.startsWith('/api/')");
     expect(body).toContain("upgrade.trim().toLowerCase() === 'websocket'");
-    expect(body).toContain('cache.match(FALLBACK_DOC)');
-    expect(body).not.toContain('cache.put');
     expect(body).toContain("event.data === 'SKIP_WAITING'");
+
     const installBlock = body.slice(body.indexOf("addEventListener('install'"), body.indexOf("addEventListener('activate'"));
+    const fetchBlock = body.slice(body.indexOf("addEventListener('fetch'"));
     const messageBlock = body.slice(body.indexOf("addEventListener('message'"));
+
+    expect(installBlock).not.toContain('cache.addAll');
+    expect(installBlock).toContain("fetch(url, { credentials: 'same-origin' })");
+    expect(installBlock).toContain('cache.put(url, await copyIfRedirected(response))');
+    expect(installBlock).toContain("throw new Error('precache failed: ' + url)");
     expect(installBlock).not.toContain('skipWaiting');
+
+    const matchFallback = fetchBlock.indexOf('cache.match(FALLBACK_DOC)');
+    const matchIndexHtml = fetchBlock.indexOf("cache.match('/index.html')");
+    expect(matchFallback).toBeGreaterThan(-1);
+    expect(matchIndexHtml).toBeGreaterThan(matchFallback);
+    expect(fetchBlock).toContain('copyIfRedirected(cached)');
+    expect(fetchBlock).toContain('Response.error()');
+    expect(fetchBlock).not.toContain('cache.put');
+
+    expect(body).toContain('if (!response.redirected) return response');
+    expect(body).toContain('new Response(await response.blob()');
+
     expect(messageBlock).toContain("event.data === 'SKIP_WAITING'");
     expect(messageBlock).toContain('self.skipWaiting()');
   });

@@ -1,7 +1,8 @@
 /** Service worker routing and precache rules. Pure functions, no browser globals required. */
 
 export const SW_PATH = '/sw.js';
-export const FALLBACK_DOC = '/index.html';
+/** Canonical document shell. On Cloudflare Static Assets, /index.html 307s to /. */
+export const FALLBACK_DOC = '/';
 export const CACHE_PREFIX = 'mini-arcade-';
 
 export type SwRequestInfo = {
@@ -50,7 +51,7 @@ export function shouldPrecachePath(pathname: string): boolean {
   const path = normalizePathname(pathname);
   if (path === SW_PATH || isApiPath(path)) return false;
   if (path.endsWith('.map')) return false;
-  if (path === '/' || path === FALLBACK_DOC) return true;
+  if (path === '/' || path === '/index.html' || path === FALLBACK_DOC) return true;
   if (path === '/manifest.webmanifest' || path === '/apple-touch-icon.png') return true;
   if (path.startsWith('/icons/')) return true;
   if (path.startsWith('/assets/')) return true;
@@ -102,10 +103,23 @@ function isNavigationRequest(request) {
   return request.mode === 'navigate' || request.destination === 'document';
 }
 
+async function copyIfRedirected(response) {
+  if (!response.redirected) return response;
+  return new Response(await response.blob(), {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(PRECACHE);
+    await Promise.all(PRECACHE.map(async (url) => {
+      const response = await fetch(url, { credentials: 'same-origin' });
+      if (!response.ok) throw new Error('precache failed: ' + url);
+      await cache.put(url, await copyIfRedirected(response));
+    }));
   })());
 });
 
@@ -133,8 +147,10 @@ self.addEventListener('fetch', (event) => {
         return await fetch(request);
       } catch {
         const cache = await caches.open(CACHE_NAME);
-        const cached = await cache.match(FALLBACK_DOC);
-        return cached || Response.error();
+        const cached =
+          (await cache.match(FALLBACK_DOC)) ||
+          (await cache.match('/index.html'));
+        return cached ? await copyIfRedirected(cached) : Response.error();
       }
     })());
     return;
