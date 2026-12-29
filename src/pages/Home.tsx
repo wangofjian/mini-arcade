@@ -38,7 +38,7 @@ export function HomePage() {
   return (
     <Page
       title="小游戏厅"
-      summary="五十九款小游戏，一个入口。选一张卡片，直接开玩。"
+      summary="七十一款小游戏，一个入口。选一张卡片，直接开玩。"
       width="wide"
       lang="zh-Hans"
     >
@@ -100,4 +100,3 @@ export function HomePage() {
     </Page>
   );
 }
-

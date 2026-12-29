@@ -64,6 +64,13 @@ import LilyCross from './games/lilyCross';
 import LedgeHop from './games/ledgeHop';
 import PinBowl from './games/pinBowl';
 import OpenCell from './games/openCell';
+import PartyScore from './games/partyScore';
+import PartyPrompt from './games/partyPrompt';
+import WordSpy from './games/wordSpy';
+import JungleChess from './games/jungleChess';
+import Checkers from './games/checkers';
+import PlaneStrike from './games/planeStrike';
+import YachtDice from './games/yachtDice';
 
 export const GAME_CATEGORIES = [
   { id: 'classic', label: '经典桌面' },
@@ -74,6 +81,7 @@ export const GAME_CATEGORIES = [
   { id: 'strategy', label: '策略' },
   { id: 'sports', label: '体育竞速' },
   { id: 'online', label: '联机专区' },
+  { id: 'party', label: '聚会工具' },
 ] as const;
 
 export type GameCategoryId = (typeof GAME_CATEGORIES)[number]['id'];
@@ -158,6 +166,13 @@ export const games: OfficialGameEntry[] = [
   { slug: 'ledge-hop', category: 'arcade', title: '短平台跳跃', site: '短关平台跑酷，移动与跳跃', tip: '左右跑、跳过缺口和尖刺，到达旗子即可。提示只标前方缺口，不代跳。', canvasId: '3d9f6b12-8a4c-4e7f-b201-6c5d8e9a4b73', component: LedgeHop, saves: '本机 localStorage 键 ledge-hop-save，保存已解锁关卡、星级和最高分，不跨设备同步。存储不可用时仍可游玩，只是刷新后进度不会保留。' },
   { slug: 'pin-bowl', category: 'sports', title: '保龄球', site: '十局计分，可单人或轮流双人', tip: '拖动瞄准再投球；全中与补中按常规加算。参考线不代投。', canvasId: 'e58c2d7a-1b4f-4c93-9d60-8a7e3f21c5b4', component: PinBowl },
   { slug: 'open-cell', category: 'classic', title: '空当接龙', site: '八列、四空位、四归位，可撤销', tip: '异色降序叠放，同花从 A 归位。提示只建议一步，不代走。', canvasId: 'b6f0d3a9-2c71-4e85-a14b-9d3e7c8f2056', component: OpenCell },
+  { slug: 'jungle-chess', category: 'board', title: '斗兽棋', site: '7×9 动物棋，狮虎跳河，人机或同机双人', tip: '鼠能吃象也能下水；对方踩进你的陷阱就失去战力。提示只高亮，不会代走。', canvasId: 'c3a7e1d5-2b48-4f96-8e0a-71d5c9b3f204', component: JungleChess, saves: '仅当前页面保留棋局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'checkers', category: 'board', title: '国际跳棋', site: '8×8 强制吃子与连跳，人机或同机双人', tip: '有子可吃就必须吃，连跳别漏；到底线升王。提示只高亮，不会代走。', canvasId: 'd8f2b6a0-4c19-4e73-a5b8-2e6f90c1d437', component: Checkers, saves: '仅当前页面保留棋局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'yacht-dice', category: 'board', title: '快艇骰子', site: '五骰十三项计分，单人刷分或同机双人', tip: '前两次掷完可点骰子保留；上区满 63 加 35。提示只建议，不会代填。', canvasId: 'e1c4a8f2-7d35-4b60-9a2e-5f8b1c6d0937', component: YachtDice, saves: '本机 localStorage 键 yacht-dice-save，保存单人最高分，不跨设备同步。存储不可用时仍可游玩，只是刷新后最高分不会保留。' },
+  { slug: 'plane-strike', category: 'strategy', title: '炸飞机', site: '10×10 纸笔推理，单人猜阵或同机双人', tip: '根据空、伤、沉推断机头位置；双人交接时先遮住屏幕。提示只标一格，不会代点。', canvasId: 'f5b9d2c7-1e46-4a83-b0d7-3c8e6a2f9154', component: PlaneStrike, saves: '仅当前页面保留对局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'party-score', category: 'party', title: '聚会计分板', site: '2–12 人离线记分，撤销、流水与排行', tip: '先点玩家再按快捷分值；一轮多人得分可用同时结算。', canvasId: 'a2d6f0b8-3c57-4e91-8f24-6b1d9e7c5a30', component: PartyScore, saves: '本机 localStorage 键 party-score-save，保存名单、分数、流水与撤销记录，不跨设备同步。存储不可用时仍可记分，只是刷新后不会保留。' },
+  { slug: 'party-prompt', category: 'party', title: '聚会抽题器', site: '真心话、大冒险或随机，四套原创题库', tip: '抽过的题不会重复；有名单时按顺序轮流，换一题不换人。', canvasId: 'b7e3c9a1-5d28-4f64-9b07-1a4e8d2f6c53', component: PartyPrompt, saves: '仅当前页面保留抽题进度与名单，刷新或离开重开。' },
+  { slug: 'word-spy', category: 'party', title: '传手机发词', site: '谁是卧底思路的离线传手机版，3–10 人', tip: '看词时别让别人看到屏幕，描述时不要直接说出自己的词。', canvasId: 'c9a1e5d3-8f72-4b06-a3d9-7e2c4f1b8065', component: WordSpy, saves: '仅当前页面保留本局身份与进度，刷新或离开重开。' },
 ];
 
 export const bonus: GameEntry[] = [
