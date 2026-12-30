@@ -71,6 +71,12 @@ import JungleChess from './games/jungleChess';
 import Checkers from './games/checkers';
 import PlaneStrike from './games/planeStrike';
 import YachtDice from './games/yachtDice';
+import Mancala from './games/mancala';
+import WallPath from './games/wallPath';
+import Backgammon from './games/backgammon';
+import DiceBluff from './games/diceBluff';
+import NumberDeduce from './games/numberDeduce';
+import DiceStop from './games/diceStop';
 
 export const GAME_CATEGORIES = [
   { id: 'classic', label: '经典桌面' },
@@ -173,6 +179,12 @@ export const games: OfficialGameEntry[] = [
   { slug: 'party-score', category: 'party', title: '聚会计分板', site: '2–12 人离线记分，撤销、流水与排行', tip: '先点玩家再按快捷分值；一轮多人得分可用同时结算。', canvasId: 'a2d6f0b8-3c57-4e91-8f24-6b1d9e7c5a30', component: PartyScore, saves: '本机 localStorage 键 party-score-save，保存名单、分数、流水与撤销记录，不跨设备同步。存储不可用时仍可记分，只是刷新后不会保留。' },
   { slug: 'party-prompt', category: 'party', title: '聚会抽题器', site: '真心话、大冒险或随机，四套原创题库', tip: '抽过的题不会重复；有名单时按顺序轮流，换一题不换人。', canvasId: 'b7e3c9a1-5d28-4f64-9b07-1a4e8d2f6c53', component: PartyPrompt, saves: '仅当前页面保留抽题进度与名单，刷新或离开重开。' },
   { slug: 'word-spy', category: 'party', title: '传手机发词', site: '谁是卧底思路的离线传手机版，3–10 人', tip: '看词时别让别人看到屏幕，描述时不要直接说出自己的词。', canvasId: 'c9a1e5d3-8f72-4b06-a3d9-7e2c4f1b8065', component: WordSpy, saves: '仅当前页面保留本局身份与进度，刷新或离开重开。' },
+  { slug: 'mancala', category: 'board', title: '非洲播棋', site: '两排六坑播种吃子，人机或同机双人', tip: '最后一子落入己方仓可再走一步；落入己方空坑可吃对面。提示只高亮，不会代走。', canvasId: 'a4c8e2f6-1d39-4b75-8e0a-6c2f9d4b7135', component: Mancala, saves: '仅当前页面保留棋局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'wall-path', category: 'board', title: '拦路棋', site: '9×9 走子或放墙，先到对面者胜', tip: '墙能拖慢对方，但不能把任何一方完全封死。提示只高亮，不会代走。', canvasId: 'b5d9f3a7-2e40-4c86-9f1b-7d3a0e5c8246', component: WallPath, saves: '仅当前页面保留棋局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'backgammon', category: 'board', title: '双陆棋', site: '24 点掷骰走子，人机或同机双人', tip: '尽量用完骰子；被打回的子要先重新进入。提示只高亮，不会代走。', canvasId: 'c6e0a4b8-3f51-4d97-a02c-8e4b1f6d9357', component: Backgammon, saves: '仅当前页面保留棋局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'dice-bluff', category: 'board', title: '大话骰', site: '摇骰叫点与开盅，单人对电脑或同机传手机', tip: '没人叫过 1 时，1 点可当任意点；叫点要越叫越大。提示只建议，不会代叫。', canvasId: 'd7f1b5c9-4a62-4e08-b13d-9f5c2a7e0468', component: DiceBluff, saves: '仅当前页面保留对局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'dice-stop', category: 'board', title: '骰子停手', site: '四骰配对推进列标记，继续还是停手', tip: '一回合最多占 3 列临时标记，贪多容易爆掉。提示只建议，不会代操作。', canvasId: 'e8a2c6d0-5b73-4f19-824e-0a6d3b8f1579', component: DiceStop, saves: '仅当前页面保留对局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'number-deduce', category: 'puzzle', title: '数字推理', site: '黑白数字牌推理，人机或同机双人', tip: '利用从小到大的排序缩小范围；没把握时可以停手。提示只建议，不会代猜。', canvasId: 'f9b3d7e1-6c84-4a20-935f-1b7e4c9a2680', component: NumberDeduce, saves: '仅当前页面保留对局，刷新或离开重开，不保存未完成对局。' },
 ];
 
 export const bonus: GameEntry[] = [
