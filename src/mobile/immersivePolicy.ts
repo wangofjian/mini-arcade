@@ -394,6 +394,12 @@ export const IMMERSIVE_POLICY: Record<string, GameImmersivePolicy> = {
   checkers: { kind: 'touch', layout: 'banded', logical: { w: 364, h: 364 }, notes: '触控点选走子与连跳，强制吃子有提示；提示只高亮，不强加方向键。' },
   'plane-strike': { kind: 'touch', layout: 'banded', logical: { w: 338, h: 338 }, notes: '触控点格子开炮或布阵，双人交接有遮罩；提示只标一格，不强加方向键。' },
   'yacht-dice': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：点骰子保留，点计分表空格填分；不强加方向键。' },
+  mancala: { kind: 'touch', layout: 'banded', logical: { w: 380, h: 190 }, notes: '触控点己方高亮的坑播种；提示只高亮，不强加方向键。' },
+  'wall-path': { kind: 'touch', layout: 'banded', logical: { w: 372, h: 372 }, notes: '触控走子；放墙先选横竖，点交叉点预览再确认；提示只高亮，不强加方向键。' },
+  backgammon: { kind: 'touch', layout: 'banded', logical: { w: 376, h: 302 }, notes: '触控掷骰、点棋子再点落点；提示只高亮，不强加方向键。' },
+  'dice-bluff': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：选数量与点数叫点或开盅，传手机有交接遮罩；不强加方向键。' },
+  'dice-stop': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：掷骰、选配对、继续或停手；提示只建议，不强加方向键。' },
+  'number-deduce': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：点对方的牌再选数字；同机双人交接有遮罩；不强加方向键。' },
   'hue-follow': { kind: 'touch', layout: 'banded', logical: { w: 880, h: 600 }, notes: '触控点牌与出牌、摸牌、换色按钮；同机双人轮流，不强加方向键。' },
   'lily-cross': {
     kind: 'pad',
@@ -498,4 +504,10 @@ export const GAME_SOURCE_FILES: Record<string, string> = {
   checkers: 'src/games/checkers.tsx',
   'plane-strike': 'src/games/planeStrike.tsx',
   'yacht-dice': 'src/games/yachtDice.tsx',
+  mancala: 'src/games/mancala.tsx',
+  'wall-path': 'src/games/wallPath.tsx',
+  backgammon: 'src/games/backgammon.tsx',
+  'dice-bluff': 'src/games/diceBluff.tsx',
+  'dice-stop': 'src/games/diceStop.tsx',
+  'number-deduce': 'src/games/numberDeduce.tsx',
 };

@@ -24,6 +24,7 @@ const expected: Record<GameCategoryId, string[]> = {
     'lianliankan',
     'sling-workshop',
     'roll-quest',
+    'number-deduce',
   ],
   board: [
     'gomoku',
@@ -43,6 +44,11 @@ const expected: Record<GameCategoryId, string[]> = {
     'jungle-chess',
     'checkers',
     'yacht-dice',
+    'mancala',
+    'wall-path',
+    'backgammon',
+    'dice-bluff',
+    'dice-stop',
   ],
   strategy: ['yard-defense', 'tactic-sketch', 'slope-camp', 'plane-strike'],
   sports: [
@@ -90,12 +96,12 @@ describe('大厅游戏分类', () => {
     ]);
   });
 
-  it('71 款正式游戏与 TinyLang 加映都不丢失', () => {
-    expect(games).toHaveLength(71);
+  it('77 款正式游戏与 TinyLang 加映都不丢失', () => {
+    expect(games).toHaveLength(77);
     expect(bonus.map((g) => g.slug)).toEqual(['tinylang']);
     expect(bonus.every((g) => g.bonus === true && g.category === undefined)).toBe(true);
-    expect(allEntries).toHaveLength(72);
-    expect(new Set(allEntries.map((g) => g.slug)).size).toBe(72);
+    expect(allEntries).toHaveLength(78);
+    expect(new Set(allEntries.map((g) => g.slug)).size).toBe(78);
   });
 
   it('每一款正式游戏（含联机两款，不含 TinyLang）恰好一个主分类', () => {
@@ -106,7 +112,7 @@ describe('大厅游戏分类', () => {
     const assigned = games.map((g) => g.slug).sort();
     const fromCategories = GAME_CATEGORIES.flatMap((c) => gamesInCategory(c.id).map((g) => g.slug)).sort();
     expect(fromCategories).toEqual(assigned);
-    expect(assigned).toHaveLength(71);
+    expect(assigned).toHaveLength(77);
   });
 
   it('关键分类的 slug 集合与预期一致，联机两款不出现在街机或棋牌', () => {
