@@ -4,11 +4,18 @@ import {
   SL_CARDS, aiPickCard, aiPickTarget, beginTurn, chooseGuess, chooseTarget, createSecretLetter,
   drawForTurn, playCard, playableCards, validTargets, type SlCard, type SlMode, type SlState,
 } from '../rules/secretLetter';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { NINE_SAVE_KEYS, hideSecretOnRestore, validateSecretLetterSave, type SecretLetterSave } from '../rules/nineSaves';
 
 export default function SecretLetter() {
-  const [mode, setMode] = useState<SlMode>('ai');
-  const [humans, setHumans] = useState(2);
-  const [s, setS] = useState<SlState>(() => createSecretLetter('ai', 1, (Date.now() % 10000) + 2));
+  const [restored] = useState<SecretLetterSave | null>(() => readMatchSave(NINE_SAVE_KEYS.secretLetter, validateSecretLetterSave));
+  const [mode, setMode] = useState<SlMode>(restored?.mode ?? 'ai');
+  const [humans, setHumans] = useState(restored?.humans ?? 2);
+  const [s, setS] = useState<SlState>(() => restored ? hideSecretOnRestore(restored.state) : createSecretLetter('ai', 1, (Date.now() % 10000) + 2));
+
+  useEffect(() => {
+    writeMatchSave(NINE_SAVE_KEYS.secretLetter, { state: s, mode, humans });
+  }, [s, mode, humans]);
   const [guessVal, setGuessVal] = useState<SlCard>(2);
 
   const restart = (m = mode) => setS(createSecretLetter(m, m === 'ai' ? 1 : humans, (Date.now() % 100000) + 5));
@@ -62,6 +69,7 @@ export default function SecretLetter() {
         pageActions={controls}
       >
         <div style={{ width: 'min(94vw, 640px)', padding: 12, boxSizing: 'border-box', background: '#1e1b2f', color: '#f4f1ea', borderRadius: 12 }}>
+          {restored ? <p style={{ fontSize: 12, opacity: 0.85 }}>已恢复上次对局（保存在本机）。</p> : null}
           <p style={{ lineHeight: 1.5 }}>{s.message}</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
             {s.players.map((p, i) => (

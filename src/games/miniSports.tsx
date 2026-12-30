@@ -4,11 +4,18 @@ import {
   MS_EVENTS, createMiniSports, currentEvent, lightReact, pressReact, ranking, rollHighLow,
   startEvent, startStopper, stopStopper, type MsMode, type MsState,
 } from '../rules/miniSports';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { NINE_SAVE_KEYS, normalizeMiniSportsAfterRestore, validateMiniSportsSave, type MiniSportsSave } from '../rules/nineSaves';
 
 export default function MiniSports() {
-  const [mode, setMode] = useState<MsMode>('hotseat');
-  const [humans, setHumans] = useState(2);
-  const [s, setS] = useState<MsState>(() => createMiniSports('hotseat', 2, (Date.now() % 10000) + 1));
+  const [restored] = useState<MiniSportsSave | null>(() => readMatchSave(NINE_SAVE_KEYS.miniSports, validateMiniSportsSave));
+  const [mode, setMode] = useState<MsMode>(restored?.mode ?? 'hotseat');
+  const [humans, setHumans] = useState(restored?.humans ?? 2);
+  const [s, setS] = useState<MsState>(() => restored ? normalizeMiniSportsAfterRestore(restored.state) : createMiniSports('hotseat', 2, (Date.now() % 10000) + 1));
+
+  useEffect(() => {
+    writeMatchSave(NINE_SAVE_KEYS.miniSports, { state: s, mode, humans });
+  }, [s, mode, humans]);
   const [nowTick, setNowTick] = useState(0);
 
   const restart = (m = mode) => setS(createMiniSports(m, m === 'ai' ? 1 : humans, (Date.now() % 100000) + 8));
@@ -78,6 +85,7 @@ export default function MiniSports() {
         pageActions={controls}
       >
         <div style={{ width: 'min(94vw, 640px)', padding: 12, boxSizing: 'border-box', background: '#102a43', color: '#f4f1ea', borderRadius: 12 }}>
+          {restored ? <p style={{ fontSize: 12, opacity: 0.85 }}>已恢复上次的比分与进度，刷新或离开后也会保留。</p> : null}
           <p style={{ lineHeight: 1.5 }}>{s.message}</p>
           {(s.phase === 'lobby' || s.phase === 'eventResult') ? (
             <Button label={s.phase === 'lobby' ? '开始项目' : '下一项'} onClick={() => setS(startEvent(s))} />

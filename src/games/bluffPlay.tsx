@@ -4,11 +4,18 @@ import {
   BP_FACES, aiChoosePlay, aiShouldChallenge, beginView, challengeClaim, createBluffPlay,
   playClaim, trustClaim, type BpMode, type BpState,
 } from '../rules/bluffPlay';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { NINE_SAVE_KEYS, hideBluffOnRestore, validateBluffSave, type BluffSave } from '../rules/nineSaves';
 
 export default function BluffPlay() {
-  const [mode, setMode] = useState<BpMode>('ai');
-  const [humans, setHumans] = useState(2);
-  const [s, setS] = useState<BpState>(() => createBluffPlay('ai', 1, (Date.now() % 10000) + 1));
+  const [restored] = useState<BluffSave | null>(() => readMatchSave(NINE_SAVE_KEYS.bluffPlay, validateBluffSave));
+  const [mode, setMode] = useState<BpMode>(restored?.mode ?? 'ai');
+  const [humans, setHumans] = useState(restored?.humans ?? 2);
+  const [s, setS] = useState<BpState>(() => restored ? hideBluffOnRestore(restored.state) : createBluffPlay('ai', 1, (Date.now() % 10000) + 1));
+
+  useEffect(() => {
+    writeMatchSave(NINE_SAVE_KEYS.bluffPlay, { state: s, mode, humans });
+  }, [s, mode, humans]);
   const [picked, setPicked] = useState<number[]>([]);
 
   const restart = (m = mode) => {
@@ -58,6 +65,7 @@ export default function BluffPlay() {
         pageActions={controls}
       >
         <div style={{ width: 'min(94vw, 640px)', padding: 12, boxSizing: 'border-box', background: '#241a16', color: '#f8f1e7', borderRadius: 12 }}>
+          {restored ? <p style={{ fontSize: 12, opacity: 0.85 }}>已恢复上次对局（保存在本机）。</p> : null}
           <p style={{ lineHeight: 1.5 }}>{s.message}</p>
           {s.phase === 'handoff' ? (
             <Button label={'我是 ' + s.players[s.turn].name + '，查看手牌'} onClick={() => setS(beginView(s))} />

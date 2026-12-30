@@ -4,13 +4,20 @@ import {
   SG_LABEL, SHOGI_RULES_NOTE, aiShogi, applyMove, createShogi, hintShogi, legalMoves, sideLabel,
   type SgKind, type SgLevel, type SgMove, type SgPos, type SgSide, type SgState,
 } from '../rules/shogi';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { NINE_SAVE_KEYS, validateShogiSave, type ShogiSave } from '../rules/nineSaves';
 
 export default function Shogi() {
-  const [mode, setMode] = useState<'ai' | 'two'>('ai');
-  const [level, setLevel] = useState<SgLevel>('medium');
-  const [human, setHuman] = useState<SgSide>('b');
-  const [s, setS] = useState<SgState>(() => createShogi());
-  const [history, setHistory] = useState<SgState[]>([]);
+  const [restored] = useState<ShogiSave | null>(() => readMatchSave(NINE_SAVE_KEYS.shogi, validateShogiSave));
+  const [mode, setMode] = useState<'ai' | 'two'>(restored?.mode ?? 'ai');
+  const [level, setLevel] = useState<SgLevel>(restored?.level ?? 'medium');
+  const [human, setHuman] = useState<SgSide>(restored?.human ?? 'b');
+  const [s, setS] = useState<SgState>(() => restored?.state ?? createShogi());
+  const [history, setHistory] = useState<SgState[]>(restored?.history ?? []);
+
+  useEffect(() => {
+    writeMatchSave(NINE_SAVE_KEYS.shogi, { state: s, history: history.slice(-600), mode, level, human });
+  }, [s, history, mode, level, human]);
   const [from, setFrom] = useState<SgPos | null>(null);
   const [dropKind, setDropKind] = useState<SgKind | null>(null);
   const [hint, setHint] = useState('');
@@ -120,6 +127,7 @@ export default function Shogi() {
         pageActions={controls}
       >
         <div style={{ width: 'min(96vw, 420px)', padding: 6, boxSizing: 'border-box', background: '#3e2723', color: '#f5e6d3', borderRadius: 12 }}>
+          {restored ? <p style={{ fontSize: 12, opacity: 0.85, marginTop: 0 }}>已恢复上次棋局，刷新或离开后也会保留。</p> : null}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, minHeight: 28, marginBottom: 4 }}>
             <span style={{ fontSize: 12 }}>后手持驹</span>
             {handEntries('w').map(([k, n]) => (

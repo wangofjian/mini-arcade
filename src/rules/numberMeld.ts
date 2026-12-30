@@ -26,6 +26,8 @@ export type NmState = {
   /** 本回合开始时的快照，用于撤销未确认操作 */
   turnSnapshot: string | null;
   dirty: boolean;
+  /** 整理区：从桌面拆下或从手牌放入、尚未重新组成合法组合的牌 */
+  tray: NmTile[];
 };
 
 export const INITIAL_THRESHOLD = 30;
@@ -157,6 +159,7 @@ export function createNumberMeld(mode: NmMode, humanCount: number, seed: number)
     winner: null,
     turnSnapshot: null,
     dirty: false,
+    tray: [],
   };
 }
 
@@ -165,6 +168,7 @@ function snap(s: NmState): string {
     players: s.players.map((p) => ({ hand: p.hand, opened: p.opened })),
     table: s.table,
     pot: s.pot,
+    tray: s.tray ?? [],
   });
 }
 
@@ -190,6 +194,7 @@ export function undoTurn(s: NmState): NmState {
     players: { hand: NmTile[]; opened: boolean }[];
     table: NmMeld[];
     pot: NmTile[];
+    tray?: NmTile[];
   };
   const players = s.players.map((p, i) => ({ ...p, hand: data.players[i].hand, opened: data.players[i].opened }));
   return {
@@ -197,6 +202,7 @@ export function undoTurn(s: NmState): NmState {
     players,
     table: data.table,
     pot: data.pot,
+    tray: data.tray ?? [],
     dirty: false,
     message: '已撤销本回合未确认的操作。',
   };
@@ -231,7 +237,7 @@ export function playNewMeld(s: NmState, handIndices: number[]): NmState {
   players[base.turn] = { ...players[base.turn], opened: true };
   const table = [...base.table, meld];
   const next = { ...base, players, table, dirty: true, message: '已打出组合：' + meld.map(tileLabel).join(' ') };
-  if (hand.length === 0) {
+  if (hand.length === 0 && (next.tray ?? []).length === 0) {
     return { ...next, phase: 'over', winner: base.turn, message: players[base.turn].name + ' 出完手牌，获胜！' };
   }
   return next;
@@ -239,7 +245,7 @@ export function playNewMeld(s: NmState, handIndices: number[]): NmState {
 
 export function drawTile(s: NmState): NmState {
   if (s.phase !== 'turn' || s.winner !== null) return s;
-  if (s.dirty) return { ...s, message: '本回合已改动桌面/手牌，请先「确认结束」或「撤销」。不能摸牌。' };
+  if (s.dirty || (s.tray ?? []).length > 0) return { ...s, message: '本回合已改动桌面/手牌，请先「确认结束」或「撤销」。不能摸牌。' };
   if (s.pot.length === 0) return { ...s, message: '牌池已空。' };
   const tile = s.pot[0];
   const pot = s.pot.slice(1);
@@ -250,17 +256,173 @@ export function drawTile(s: NmState): NmState {
     pot,
     dirty: false,
     turnSnapshot: null,
+    tray: [],
     message: players[s.turn].name + ' 摸了一张牌。',
   });
 }
 
+type NmSnap = {
+  players: { hand: NmTile[]; opened: boolean }[];
+  table: NmMeld[];
+  pot: NmTile[];
+  tray?: NmTile[];
+};
+
+function readSnap(s: NmState): NmSnap | null {
+  if (!s.turnSnapshot) return null;
+  try {
+    return JSON.parse(s.turnSnapshot) as NmSnap;
+  } catch {
+    return null;
+  }
+}
+
+/** 本回合从手牌打到桌上（含整理区）的牌。 */
+export function tilesPlayedFromHand(s: NmState): NmTile[] {
+  const snapData = readSnap(s);
+  const p = s.players[s.turn];
+  if (!snapData || !p) return [];
+  const before = snapData.players[s.turn]?.hand ?? [];
+  const now = new Set(p.hand.map((t) => t.id));
+  return before.filter((t) => !now.has(t.id));
+}
+
+/** 回合开始时当前玩家是否已开门。 */
+export function openedAtTurnStart(s: NmState): boolean {
+  const snapData = readSnap(s);
+  if (!snapData) return !!s.players[s.turn]?.opened;
+  return !!snapData.players[s.turn]?.opened;
+}
+
+function tableIds(table: NmMeld[]): Set<number> {
+  const ids = new Set<number>();
+  for (const m of table) for (const t of m) ids.add(t.id);
+  return ids;
+}
+
 export function confirmTurn(s: NmState): NmState {
   if (s.phase !== 'turn' || !s.dirty) return { ...s, message: '没有需要确认的改动。' };
-  if (!tableValid(s.table)) return { ...s, message: '桌面上有不合法组合，请撤销后重试。' };
-  if (s.players[s.turn].hand.length === 0) {
-    return { ...s, phase: 'over', winner: s.turn, message: s.players[s.turn].name + ' 出完手牌，获胜！' };
+  const tray = s.tray ?? [];
+  if (tray.length > 0) {
+    return { ...s, message: '整理区还有 ' + tray.length + ' 张牌，请先把它们组成合法组合放回桌面，或撤销本回合。' };
   }
-  return endTurn({ ...s, turnSnapshot: null, dirty: false, message: '回合结束。' });
+  if (!tableValid(s.table)) return { ...s, message: '桌面上有不合法组合，请继续调整或撤销后重试。' };
+  const snapData = readSnap(s);
+  if (snapData) {
+    const before = tableIds(snapData.table);
+    const after = tableIds(s.table);
+    for (const id of before) {
+      if (!after.has(id)) return { ...s, message: '桌上原有的牌必须全部留在桌面组合中，请撤销后重试。' };
+    }
+  }
+  const played = tilesPlayedFromHand(s);
+  if (played.length === 0) {
+    return { ...s, message: '本回合至少要打出一张手牌；只调整桌面不能结束回合。可「撤销本回合」后摸牌。' };
+  }
+  let players = s.players;
+  if (!openedAtTurnStart(s)) {
+    const pts = played.reduce((sum, t) => sum + tilePoints(t), 0);
+    if (pts < INITIAL_THRESHOLD) {
+      return { ...s, message: '首次出门只能用手牌组牌，且合计至少 ' + INITIAL_THRESHOLD + ' 点（当前 ' + pts + ' 点）。' };
+    }
+    players = s.players.map((p, i) => (i === s.turn ? { ...p, opened: true } : p));
+  }
+  if (s.players[s.turn].hand.length === 0) {
+    return { ...s, players, phase: 'over', winner: s.turn, message: s.players[s.turn].name + ' 出完手牌，获胜！' };
+  }
+  return endTurn({ ...s, players, turnSnapshot: null, dirty: false, tray: [], message: '回合结束。' });
+}
+
+function markDirty(s: NmState): NmState {
+  return s.dirty ? s : { ...s, turnSnapshot: s.turnSnapshot ?? snap(s), dirty: true };
+}
+
+function canAct(s: NmState): boolean {
+  return s.phase === 'turn' && s.winner === null;
+}
+
+/** 把桌面上某组合中的一张牌拆到整理区。未开门（回合开始时）不能动桌上的牌。 */
+export function liftTableTile(s: NmState, meldIndex: number, tileIndex: number): NmState {
+  if (!canAct(s)) return s;
+  const meld = s.table[meldIndex];
+  if (!meld || !meld[tileIndex]) return s;
+  if (!openedAtTurnStart(s)) {
+    return { ...s, message: '首次出门前不能拆改桌上已有的组合，只能用手牌组出至少 ' + INITIAL_THRESHOLD + ' 点。' };
+  }
+  const base = markDirty(s);
+  const tile = meld[tileIndex];
+  const rest = meld.filter((_, i) => i !== tileIndex);
+  const table = base.table.map((m, i) => (i === meldIndex ? rest : m)).filter((m) => m.length > 0);
+  return { ...base, table, tray: [...(base.tray ?? []), tile], dirty: true, message: '已把 ' + tileLabel(tile) + ' 拆到整理区。' };
+}
+
+/** 把整个桌面组合拆到整理区。 */
+export function liftTableMeld(s: NmState, meldIndex: number): NmState {
+  if (!canAct(s)) return s;
+  const meld = s.table[meldIndex];
+  if (!meld) return s;
+  if (!openedAtTurnStart(s)) {
+    return { ...s, message: '首次出门前不能拆改桌上已有的组合，只能用手牌组出至少 ' + INITIAL_THRESHOLD + ' 点。' };
+  }
+  const base = markDirty(s);
+  const table = base.table.filter((_, i) => i !== meldIndex);
+  return { ...base, table, tray: [...(base.tray ?? []), ...meld], dirty: true, message: '已把一组拆到整理区：' + meld.map(tileLabel).join(' ') };
+}
+
+/** 把手牌按索引放入整理区，便于和桌上拆下的牌重新组合。 */
+export function stageHandTiles(s: NmState, handIndices: number[]): NmState {
+  if (!canAct(s)) return s;
+  const p = s.players[s.turn];
+  const idxs = [...new Set(handIndices)].filter((i) => i >= 0 && i < p.hand.length);
+  if (idxs.length === 0) return { ...s, message: '请先在手牌中点选要放入整理区的牌。' };
+  const base = markDirty(s);
+  const moved = idxs.map((i) => p.hand[i]);
+  const hand = p.hand.filter((_, i) => !idxs.includes(i));
+  const players = base.players.map((pl, i) => (i === base.turn ? { ...pl, hand } : pl));
+  return { ...base, players, tray: [...(base.tray ?? []), ...moved], dirty: true, message: '已把手牌放入整理区：' + moved.map(tileLabel).join(' ') };
+}
+
+/** 用整理区中选中的牌组成一组放到桌面。组合必须合法。 */
+export function placeTrayMeld(s: NmState, trayIndices: number[]): NmState {
+  if (!canAct(s)) return s;
+  const tray = s.tray ?? [];
+  const idxs = [...new Set(trayIndices)].sort((a, b) => a - b);
+  if (idxs.length === 0 || idxs.some((i) => i < 0 || i >= tray.length)) {
+    return { ...s, message: '请先在整理区点选要组成一组的牌。' };
+  }
+  const meld = idxs.map((i) => tray[i]);
+  if (!isValidMeld(meld)) return { ...s, message: '整理区选中的牌不是合法的顺子或刻子。' };
+  const base = markDirty(s);
+  const rest = tray.filter((_, i) => !idxs.includes(i));
+  const next: NmState = {
+    ...base,
+    tray: rest,
+    table: [...base.table, meld],
+    dirty: true,
+    message: '已放到桌面：' + meld.map(tileLabel).join(' '),
+  };
+  if (next.players[next.turn].hand.length === 0 && rest.length === 0 && tableValid(next.table)) {
+    // 仍需确认：确认时检查是否打出过手牌、原桌面牌是否都在。
+    return { ...next, message: next.message + '。手牌已空，点「确认结束回合」结算。' };
+  }
+  return next;
+}
+
+/** 把整理区里原本属于手牌的牌收回手牌（桌上拆下的牌不能收回手牌）。 */
+export function returnTrayToHand(s: NmState, trayIndices: number[]): NmState {
+  if (!canAct(s)) return s;
+  const tray = s.tray ?? [];
+  const idxs = [...new Set(trayIndices)].filter((i) => i >= 0 && i < tray.length);
+  if (idxs.length === 0) return { ...s, message: '请先在整理区点选要收回的牌。' };
+  const snapData = readSnap(s);
+  const startHand = new Set((snapData?.players[s.turn]?.hand ?? s.players[s.turn].hand).map((t) => t.id));
+  const chosen = idxs.map((i) => tray[i]);
+  if (chosen.some((t) => !startHand.has(t.id))) {
+    return { ...s, message: '桌上拆下的牌必须重新放回桌面，不能收进手牌。' };
+  }
+  const rest = tray.filter((_, i) => !idxs.includes(i));
+  const players = s.players.map((pl, i) => (i === s.turn ? { ...pl, hand: [...pl.hand, ...chosen] } : pl));
+  return { ...s, players, tray: rest, message: '已收回手牌：' + chosen.map(tileLabel).join(' ') };
 }
 
 function endTurn(s: NmState): NmState {

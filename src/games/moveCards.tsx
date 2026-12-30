@@ -3,6 +3,8 @@ import { ImmersiveFrame } from '../mobile/ImmersiveFrame';
 import {
   aiMove, applyMove, createMoveCards, hintMove, legalMoves, sideName, type McLevel, type McPos, type McState, type MoveCard,
 } from '../rules/moveCards';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { NINE_SAVE_KEYS, validateMoveCardsSave, type MoveCardsSave } from '../rules/nineSaves';
 
 function CardView({ card, active, onClick }: { card: MoveCard; active?: boolean; onClick?: () => void }) {
   return (
@@ -18,10 +20,15 @@ function CardView({ card, active, onClick }: { card: MoveCard; active?: boolean;
 }
 
 export default function MoveCards() {
-  const [mode, setMode] = useState<'ai' | 'two'>('ai');
-  const [level, setLevel] = useState<McLevel>('medium');
-  const [s, setS] = useState<McState>(() => createMoveCards((Date.now() % 1000) + 1));
-  const [history, setHistory] = useState<McState[]>([]);
+  const [restored] = useState<MoveCardsSave | null>(() => readMatchSave(NINE_SAVE_KEYS.moveCards, validateMoveCardsSave));
+  const [mode, setMode] = useState<'ai' | 'two'>(restored?.mode ?? 'ai');
+  const [level, setLevel] = useState<McLevel>(restored?.level ?? 'medium');
+  const [s, setS] = useState<McState>(() => restored?.state ?? createMoveCards((Date.now() % 1000) + 1));
+  const [history, setHistory] = useState<McState[]>(restored?.history ?? []);
+
+  useEffect(() => {
+    writeMatchSave(NINE_SAVE_KEYS.moveCards, { state: s, history: history.slice(-400), mode, level });
+  }, [s, history, mode, level]);
   const [selCard, setSelCard] = useState<string | null>(null);
   const [selFrom, setSelFrom] = useState<McPos | null>(null);
   const [hint, setHint] = useState<string>('');
@@ -98,6 +105,7 @@ export default function MoveCards() {
         pageActions={controls}
       >
         <div style={{ width: 'min(96vw, 420px)', padding: 8, boxSizing: 'border-box', background: '#0f2740', color: '#f4f1ea', borderRadius: 12 }}>
+          {restored ? <p style={{ fontSize: 12, opacity: 0.85, marginTop: 0 }}>已恢复上次棋局，刷新或离开后也会保留。</p> : null}
           <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
             {s.hands[1].map((c) => <CardView key={c.id} card={c} />)}
           </div>
