@@ -1,9 +1,11 @@
-import { Page, Text, Button, Select, useState } from '../compat/grok-canvas';
+import { Page, Text, Button, Select, useEffect, useState } from '../compat/grok-canvas';
 import { ImmersiveFrame } from '../mobile/ImmersiveFrame';
 import {
   DIR_LABEL, PLANE_COUNT, P_SIZE, canPlace, cellName, downCount, emptyShots, hintPlaneCell, pCol, pRow, planeCells, randomPlanes, shoot, shotStats,
   type Plane, type PlaneDir, type ShotMap,
 } from '../rules/planeStrike';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, planeNeedsMaskOnRestore, validatePlaneStrikeSave, type PlaneStrikeSave } from '../rules/fifteenSaves';
 
 type Mode = 'solo' | 'two';
 type Phase = 'place0' | 'cover' | 'place1' | 'battle' | 'handover' | 'over';
@@ -57,19 +59,29 @@ function Grid({ shots, planes, reveal, marks, onCell, title }: {
 }
 
 export default function PlaneStrike() {
-  const [mode, setMode] = useState<Mode>('solo');
-  const [phase, setPhase] = useState<Phase>('battle');
-  const [fleets, setFleets] = useState<[Plane[], Plane[]]>(() => [randomPlanes(), []]);
-  const [shots, setShots] = useState<[ShotMap, ShotMap]>(() => [emptyShots(), emptyShots()]);
-  const [draft, setDraft] = useState<Plane[]>([]);
-  const [dir, setDir] = useState<PlaneDir>(0);
-  const [attacker, setAttacker] = useState<0 | 1>(0);
-  const [msg, setMsg] = useState('点对方阵地上的格子开炮。');
+  const [restored] = useState<PlaneStrikeSave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.planeStrike, validatePlaneStrikeSave));
+  const [mode, setMode] = useState<Mode>(restored?.mode ?? 'solo');
+  const [phase, setPhase] = useState<Phase>(restored?.phase ?? 'battle');
+  const [fleets, setFleets] = useState<[Plane[], Plane[]]>(() => restored?.fleets ?? [randomPlanes(), []]);
+  const [shots, setShots] = useState<[ShotMap, ShotMap]>(() => restored?.shots ?? [emptyShots(), emptyShots()]);
+  const [draft, setDraft] = useState<Plane[]>(restored?.draft ?? []);
+  const [dir, setDir] = useState<PlaneDir>(restored?.dir ?? 0);
+  const [attacker, setAttacker] = useState<0 | 1>(restored?.attacker ?? 0);
+  const [msg, setMsg] = useState(restored?.msg ?? '点对方阵地上的格子开炮。');
   const [hint, setHint] = useState<number | null>(null);
-  const [winner, setWinner] = useState<string>('');
-  const [started, setStarted] = useState(false);
+  const [winner, setWinner] = useState<string>(restored?.winner ?? '');
+  const [started, setStarted] = useState(restored?.started ?? false);
+  // 同机双人恢复时先遮住布阵或对攻画面，由当前玩家自己点开
+  const [masked, setMasked] = useState(() => !!restored && planeNeedsMaskOnRestore(restored));
+
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.planeStrike, { mode, phase, fleets, shots, draft, dir, attacker, msg, winner, started });
+  }, [mode, phase, fleets, shots, draft, dir, attacker, msg, winner, started]);
+
+  const maskWho = phase === 'place0' ? '玩家一' : phase === 'place1' ? '玩家二' : '玩家' + (attacker === 0 ? '一' : '二');
 
   const startSolo = () => {
+    setMasked(false);
     setMode('solo');
     setFleets([randomPlanes(), []]);
     setShots([emptyShots(), emptyShots()]);
@@ -81,6 +93,7 @@ export default function PlaneStrike() {
   };
 
   const startTwo = () => {
+    setMasked(false);
     setMode('two');
     setFleets([[], []]);
     setShots([emptyShots(), emptyShots()]);
@@ -196,9 +209,18 @@ export default function PlaneStrike() {
             </div>
           ) : null}
 
-          {started ? <p role="status">{msg}</p> : null}
+          {restored?.started ? <p style={{ fontSize: 12, opacity: 0.85, margin: '4px 0' }}>已恢复上次对局，刷新或离开后也会保留。{restored.mode === 'two' ? '同机双人恢复时先遮住阵型，由当前玩家自己点开。' : ''}</p> : null}
+          {started && !masked ? <p role="status">{msg}</p> : null}
 
-          {started && placing ? (
+          {started && masked ? (
+            <div style={{ textAlign: 'center', padding: '30px 10px', background: '#0f1a20', borderRadius: 12 }}>
+              <div style={{ fontSize: 26, fontWeight: 800 }}>已恢复对局 · 遮罩中</div>
+              <p>请把手机交给{maskWho}，其他人请不要看屏幕。</p>
+              <Button label="我已接手，继续" variant="primary" onClick={() => setMasked(false)} />
+            </div>
+          ) : null}
+
+          {started && !masked && placing ? (
             <div>
               <p>玩家{placer === 0 ? '一' : '二'}布阵中（请其他人回避）</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
@@ -218,7 +240,7 @@ export default function PlaneStrike() {
             </div>
           ) : null}
 
-          {started && phase === 'cover' ? (
+          {started && !masked && phase === 'cover' ? (
             <div style={{ textAlign: 'center', padding: '30px 10px', background: '#0f1a20', borderRadius: 12 }}>
               <div style={{ fontSize: 26, fontWeight: 800 }}>遮罩中</div>
               <p>{msg}</p>
@@ -226,7 +248,7 @@ export default function PlaneStrike() {
             </div>
           ) : null}
 
-          {started && phase === 'handover' ? (
+          {started && !masked && phase === 'handover' ? (
             <div style={{ textAlign: 'center', padding: '30px 10px', background: '#0f1a20', borderRadius: 12 }}>
               <div style={{ fontSize: 26, fontWeight: 800 }}>请交接手机</div>
               <p>{msg}</p>
@@ -234,7 +256,7 @@ export default function PlaneStrike() {
             </div>
           ) : null}
 
-          {started && (phase === 'battle' || phase === 'over') ? (
+          {started && !masked && (phase === 'battle' || phase === 'over') ? (
             <div>
               {mode === 'two' ? <p>当前攻击：玩家{attacker === 0 ? '一' : '二'}（下方是对方阵地的记录）</p> : null}
               <Grid title="攻击记录" shots={shots[mode === 'solo' ? 0 : attacker]} marks={hint !== null ? [hint] : []}
@@ -261,7 +283,7 @@ export default function PlaneStrike() {
           ) : null}
 
           <p style={{ fontSize: 13, lineHeight: 1.7, opacity: 0.9 }}>
-            每架飞机占 10 格：机头 1 格、机翼 5 格、机身 1 格、机尾 3 格，可朝上下左右四个方向，不能出界或重叠。打到空格报「空」，打到非机头部位报「伤」，打中机头报「沉」，整架飞机被击落。先击落对方全部 3 架者胜。提示只标出一个较可能有飞机的未探格，不会代点。不保存对局。
+            每架飞机占 10 格：机头 1 格、机翼 5 格、机身 1 格、机尾 3 格，可朝上下左右四个方向，不能出界或重叠。打到空格报「空」，打到非机头部位报「伤」，打中机头报「沉」，整架飞机被击落。先击落对方全部 3 架者胜。提示只标出一个较可能有飞机的未探格，不会代点。对局自动保存在本机，刷新或离开后可继续；同机双人恢复时先遮住阵型。
           </p>
         </div>
       </ImmersiveFrame>

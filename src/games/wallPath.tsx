@@ -4,6 +4,8 @@ import {
   aiWallMove, applyWallMove, createWallPath, hintWallPath, pawnMoves, wallPlacementError, wSideName,
   type Wall, type WallHint, type WallLevel, type WallOri, type WallPathState, type WSide,
 } from '../rules/wallPath';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, validateWallPathSave, type WallPathSave } from '../rules/fifteenSaves';
 
 const CELL = 32;
 const GAP = 8;
@@ -12,11 +14,16 @@ const STEP = CELL + GAP;
 const SIZE = PAD * 2 + 9 * CELL + 8 * GAP;
 
 export default function WallPath() {
-  const [mode, setMode] = useState<'ai' | 'two'>('ai');
-  const [level, setLevel] = useState<WallLevel>('medium');
-  const [human, setHuman] = useState<WSide>(0);
-  const [s, setS] = useState<WallPathState>(() => createWallPath());
-  const [history, setHistory] = useState<WallPathState[]>([]);
+  const [restored] = useState<WallPathSave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.wallPath, validateWallPathSave));
+  const [mode, setMode] = useState<'ai' | 'two'>(restored?.mode ?? 'ai');
+  const [level, setLevel] = useState<WallLevel>(restored?.level ?? 'medium');
+  const [human, setHuman] = useState<WSide>(restored?.human ?? 0);
+  const [s, setS] = useState<WallPathState>(() => restored?.state ?? createWallPath());
+  const [history, setHistory] = useState<WallPathState[]>(restored?.history ?? []);
+
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.wallPath, { state: s, history: history.slice(-1000), mode, level, human });
+  }, [s, history, mode, level, human]);
   const [action, setAction] = useState<'move' | 'wall'>('move');
   const [ori, setOri] = useState<WallOri>('h');
   const [pending, setPending] = useState<Wall | null>(null);
@@ -107,6 +114,7 @@ export default function WallPath() {
         }
       >
         <div style={{ width: 'min(94vw, 400px)', margin: '0 auto' }}>
+          {restored ? <p role="status" style={{ fontSize: 12, opacity: 0.85, margin: '4px 0' }}>已恢复上次棋局（含模式与撤销记录），刷新或离开后也会保留。</p> : null}
           <p role="status" style={{ margin: '4px 0' }}>{hint ? hint.reason : msg || status}</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
             <button type="button" aria-pressed={action === 'move'} style={tabBtn(action === 'move')} onClick={() => { setAction('move'); setPending(null); }}>走一步</button>
@@ -162,7 +170,7 @@ export default function WallPath() {
             <Button label="重新开始" onClick={restart} />
           </div>
           <p style={{ fontSize: 13, lineHeight: 1.7 }}>
-            红方从下方中央出发，目标是最上边一行；蓝方从上方中央出发，目标是最下边一行。每回合要么上下左右走一格（不能穿墙），要么放一面占两格边的墙。与对方棋子相邻且中间无墙时可以跳过它；若正后方被墙或边界挡住，可以斜跳到它的侧面。墙不能重叠或交叉，也不能把任何一方完全封死。每人 10 面墙。提示只高亮，不会代走。棋局只留在当前页面。
+            红方从下方中央出发，目标是最上边一行；蓝方从上方中央出发，目标是最下边一行。每回合要么上下左右走一格（不能穿墙），要么放一面占两格边的墙。与对方棋子相邻且中间无墙时可以跳过它；若正后方被墙或边界挡住，可以斜跳到它的侧面。墙不能重叠或交叉，也不能把任何一方完全封死。每人 10 面墙。提示只高亮，不会代走。棋局自动保存在本机，刷新或离开后可继续。
           </p>
         </div>
       </ImmersiveFrame>

@@ -34,6 +34,8 @@ import {
   type Side,
   type Sq,
 } from '../rules/chess';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, validateChessSave, type ChessSave } from '../rules/fifteenSaves';
 
 function keyOf(s: Sq): string {
   return s.r + ',' + s.c;
@@ -44,13 +46,18 @@ export default function App() {
   const { active: immersive } = useImmersivePlay();
   const fit = useStageFit(stageRef, 8, 8, immersive, true);
   const theme = useGrokTheme();
-  const [mode, setMode] = useState<'ai' | 'two'>('ai');
-  const [human, setHuman] = useState<Side>('w');
-  const [game, setGame] = useState<ChessGame>(() => initialGame());
+  const [restored] = useState<ChessSave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.chess, validateChessSave));
+  const [mode, setMode] = useState<'ai' | 'two'>(restored?.mode ?? 'ai');
+  const [human, setHuman] = useState<Side>(restored?.human ?? 'w');
+  const [game, setGame] = useState<ChessGame>(() => restored?.game ?? initialGame());
   const [sel, setSel] = useState<Sq | null>(null);
   const [hint, setHint] = useState<ChessHint | null>(null);
   const [pending, setPending] = useState<Move | null>(null);
-  const [last, setLast] = useState<{ from: Sq; to: Sq } | null>(null);
+  const [last, setLast] = useState<{ from: Sq; to: Sq } | null>(restored?.last ?? null);
+
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.chess, { game, mode, human, last });
+  }, [game, mode, human, last]);
   const flip = mode === 'ai' && human === 'b';
 
   const restart = useCallback((nextMode = mode, nextHuman = human) => {
@@ -148,6 +155,7 @@ export default function App() {
           </>
         }
       >
+        {restored ? <p role="status" style={{ fontSize: 12, opacity: 0.85, margin: '4px 0' }}>已恢复上次棋局，刷新或离开后也会保留。</p> : null}
         <Section>
           <div style={wrap}>
             <Button label="重新开始" variant="primary" onClick={() => restart()} />
@@ -219,7 +227,7 @@ export default function App() {
           <Section heading="规则说明">
             <p aria-live="polite">{hint ? hint.reason + '（不会自动走子）' : sideLabel(game.turn) + (last ? ' 上一手 ' + alg(last.from) + alg(last.to) : '')}</p>
             <Text>
-              白先行。王、后、车、象、马、兵按国际象棋常规走法；兵到底线可升变为后、车、象或马；刚走两格的兵可被相邻兵过路吃掉；满足条件时可短易位或长易位（王不能处于或经过被攻击的格子）。被将军必须应将，无法应将为将死；无子可动且未被将军为逼和。人机只是入门启发式，不保证棋力。提示只高亮一个合法着，从不自动走子，也不视为最佳着。本局只留在当前页面，刷新或离开即重开，不保存未完成对局。不裁决三次重复或其他长循环，遇到循环可自行协商或重开。
+              白先行。王、后、车、象、马、兵按国际象棋常规走法；兵到底线可升变为后、车、象或马；刚走两格的兵可被相邻兵过路吃掉；满足条件时可短易位或长易位（王不能处于或经过被攻击的格子）。被将军必须应将，无法应将为将死；无子可动且未被将军为逼和。人机只是入门启发式，不保证棋力。提示只高亮一个合法着，从不自动走子，也不视为最佳着。棋局自动保存在本机，刷新或离开后可继续。不裁决三次重复或其他长循环，遇到循环可自行协商或重开。
             </Text>
           </Section>
         </div>

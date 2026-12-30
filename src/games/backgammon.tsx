@@ -5,6 +5,8 @@ import {
   rollBackgammon, turnDone,
   type BackgammonState, type BgHint, type BgLevel, type BgMove, type BSide,
 } from '../rules/backgammon';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, validateBackgammonSave, type BackgammonSave } from '../rules/fifteenSaves';
 
 const PW = 26;
 const PH = 120;
@@ -27,11 +29,16 @@ function pointPos(i: number): { x: number; top: boolean } {
 }
 
 export default function Backgammon() {
-  const [mode, setMode] = useState<'ai' | 'two'>('ai');
-  const [level, setLevel] = useState<BgLevel>('medium');
-  const [human, setHuman] = useState<BSide>(0);
-  const [s, setS] = useState<BackgammonState>(() => createBackgammon());
-  const [history, setHistory] = useState<BackgammonState[]>([]);
+  const [restored] = useState<BackgammonSave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.backgammon, validateBackgammonSave));
+  const [mode, setMode] = useState<'ai' | 'two'>(restored?.mode ?? 'ai');
+  const [level, setLevel] = useState<BgLevel>(restored?.level ?? 'medium');
+  const [human, setHuman] = useState<BSide>(restored?.human ?? 0);
+  const [s, setS] = useState<BackgammonState>(() => restored?.state ?? createBackgammon());
+  const [history, setHistory] = useState<BackgammonState[]>(restored?.history ?? []);
+
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.backgammon, { state: s, history: history.slice(-1000), mode, level, human });
+  }, [s, history, mode, level, human]);
   const [sel, setSel] = useState<number | null>(null);
   const [hint, setHint] = useState<BgHint | null>(null);
   const [msg, setMsg] = useState('');
@@ -144,6 +151,7 @@ export default function Backgammon() {
         }
       >
         <div style={{ width: 'min(96vw, 520px)', margin: '0 auto' }}>
+          {restored ? <p role="status" style={{ fontSize: 12, opacity: 0.85, margin: '4px 0' }}>已恢复上次棋局（含模式与撤销记录），刷新或离开后也会保留。</p> : null}
           <p role="status" style={{ margin: '4px 0' }}>{hint ? hint.reason : msg || status}</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
             <Button label="掷骰" variant="primary" disabled={!myTurn || s.dice !== null} onClick={roll} />
@@ -211,7 +219,7 @@ export default function Backgammon() {
             <Button label="重新开始" onClick={restart} />
           </div>
           <p style={{ fontSize: 13, lineHeight: 1.7 }}>
-            白方从第 24 点走向第 1 点，黑方方向相反。每回合掷两颗骰子，按点数各走一步；掷出对子可走四次。能走就必须尽量用完骰子；如果只能走其中一颗，必须用较大的那颗（若它能走）。落到只有一颗对方棋子的点上，会把对方这颗子打回中间，被打回的子必须先从对方内盘重新进入。只有自己的 15 颗子全部进入己方内盘（白方第 1–6 点，黑方第 19–24 点）后才能离盘；点数正好可离盘，点数更大时只有没有更远的子才能离盘。先让 15 子全部离盘者胜。本版不做加倍骰。蓝边是可走的子，绿边是可选落点，提示只高亮，不会代走。棋局只留在当前页面。
+            白方从第 24 点走向第 1 点，黑方方向相反。每回合掷两颗骰子，按点数各走一步；掷出对子可走四次。能走就必须尽量用完骰子；如果只能走其中一颗，必须用较大的那颗（若它能走）。落到只有一颗对方棋子的点上，会把对方这颗子打回中间，被打回的子必须先从对方内盘重新进入。只有自己的 15 颗子全部进入己方内盘（白方第 1–6 点，黑方第 19–24 点）后才能离盘；点数正好可离盘，点数更大时只有没有更远的子才能离盘。先让 15 子全部离盘者胜。本版不做加倍骰。蓝边是可走的子，绿边是可选落点，提示只高亮，不会代走。棋局自动保存在本机，刷新或离开后可继续。
           </p>
         </div>
       </ImmersiveFrame>

@@ -5,6 +5,8 @@ import {
   ndName, placeJoker, stopGuessing, tileText,
   type NdCard, type NdHint, type NdMode, type NdState,
 } from '../rules/numberDeduce';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, deduceMaskPlayer, deduceNeedsMaskOnRestore, validateNumberDeduceSave, type NumberDeduceSave } from '../rules/fifteenSaves';
 
 function Tile({ card, show, selected, hint, onClick, label }: { card: NdCard | null; show: boolean; selected?: boolean; hint?: boolean; onClick?: () => void; label: string }) {
   const black = card?.tile.color === 'b';
@@ -21,15 +23,23 @@ function Tile({ card, show, selected, hint, onClick, label }: { card: NdCard | n
 }
 
 export default function NumberDeduce() {
-  const [mode, setMode] = useState<NdMode>('ai');
-  const [level, setLevel] = useState<'easy' | 'medium'>('medium');
-  const [s, setS] = useState<NdState>(() => createDeduce('ai', (Date.now() % 100000) + 3));
+  const [restored] = useState<NumberDeduceSave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.numberDeduce, validateNumberDeduceSave));
+  const [mode, setMode] = useState<NdMode>(restored?.mode ?? 'ai');
+  const [level, setLevel] = useState<'easy' | 'medium'>(restored?.level ?? 'medium');
+  const [s, setS] = useState<NdState>(() => restored?.state ?? createDeduce('ai', (Date.now() % 100000) + 3));
+  // 同机双人恢复时先遮住当前玩家的手牌
+  const [masked, setMasked] = useState(() => !!restored && deduceNeedsMaskOnRestore(restored.state));
   const [target, setTarget] = useState<number | null>(null);
   const [value, setValue] = useState<number>(0);
   const [hint, setHint] = useState<NdHint | null>(null);
   const [msg, setMsg] = useState('');
 
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.numberDeduce, { state: s, mode, level });
+  }, [s, mode, level]);
+
   const restart = (m = mode) => {
+    setMasked(false);
     setS(createDeduce(m, (Date.now() % 100000) + 9));
     setTarget(null); setHint(null); setMsg('');
   };
@@ -45,10 +55,10 @@ export default function NumberDeduce() {
 
   // 回合开始自动抽牌
   useEffect(() => {
-    if (s.phase !== 'guess') return;
+    if (masked || s.phase !== 'guess') return;
     if (s.players[s.turn].drawn || s.pile.length === 0) return;
     setS(drawTile(s));
-  }, [s]);
+  }, [s, masked]);
 
   const aiTurn = s.mode === 'ai' && s.winner === null && s.turn === 1 && (s.phase === 'guess' || s.phase === 'decide');
 
@@ -115,6 +125,15 @@ export default function NumberDeduce() {
         }
       >
         <div style={{ width: 'min(94vw, 560px)', margin: '0 auto', boxSizing: 'border-box' }}>
+          {restored ? <p style={{ fontSize: 12, opacity: 0.85, margin: '4px 0' }}>已恢复上次对局，刷新或离开后也会保留。{restored.mode === 'two' ? '同机双人恢复时先遮住手牌，由当前玩家自己点开查看。' : ''}</p> : null}
+          {masked ? (
+            <div style={{ textAlign: 'center', padding: '30px 10px', background: '#0f1a20', color: '#f4f1ea', borderRadius: 12 }}>
+              <div style={{ fontSize: 24, fontWeight: 800 }}>已恢复对局 · 遮罩中</div>
+              <p>请把手机交给{ndName(s, deduceMaskPlayer(s))}，对方请不要看屏幕。</p>
+              <Button label="我已接手，查看我的牌" variant="primary" onClick={() => setMasked(false)} />
+            </div>
+          ) : (
+          <>
           <p role="status" style={{ margin: '4px 0' }}>{hint ? hint.reason : msg || status}</p>
 
           {humanPlace ? (
@@ -185,9 +204,11 @@ export default function NumberDeduce() {
               <ul style={{ fontSize: 13, paddingLeft: 18 }}>{s.log.slice(-20).map((l, i) => <li key={i}>{l}</li>)}</ul>
             </details>
           ) : null}
+          </>
+          )}
 
           <p style={{ fontSize: 13, lineHeight: 1.7 }}>
-            牌有黑色和白色，数字 0 到 11，每种颜色另有一张「任意」牌（★），共 26 张。每人起始 4 张，按数字从小到大从左到右排好，同数字时黑在白的左边；任意牌由持有者自己选位置。自己的牌能看到数字，对方的牌只能看到颜色。回合开始抽一张牌（牌堆空了就不抽），然后猜对方某一张未亮出的牌是什么：猜对则对方亮出这张，你可以继续猜或停手，停手时把抽到的牌按顺序收回手中；猜错则亮出自己刚抽的那张（牌堆空时亮出自己一张未亮出的牌），换对方。对方所有手牌都被亮出时，对方输。提示只建议，不会代猜。对局只留在当前页面。
+            牌有黑色和白色，数字 0 到 11，每种颜色另有一张「任意」牌（★），共 26 张。每人起始 4 张，按数字从小到大从左到右排好，同数字时黑在白的左边；任意牌由持有者自己选位置。自己的牌能看到数字，对方的牌只能看到颜色。回合开始抽一张牌（牌堆空了就不抽），然后猜对方某一张未亮出的牌是什么：猜对则对方亮出这张，你可以继续猜或停手，停手时把抽到的牌按顺序收回手中；猜错则亮出自己刚抽的那张（牌堆空时亮出自己一张未亮出的牌），换对方。对方所有手牌都被亮出时，对方输。提示只建议，不会代猜。对局自动保存在本机，刷新或离开后可继续；同机双人恢复时先遮住手牌。
           </p>
         </div>
       </ImmersiveFrame>
