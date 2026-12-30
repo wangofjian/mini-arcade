@@ -78,6 +78,16 @@ import DiceBluff from './games/diceBluff';
 import NumberDeduce from './games/numberDeduce';
 import DiceStop from './games/diceStop';
 
+import NumberMeld from './games/numberMeld';
+import BellMatch from './games/bellMatch';
+import MoveCards from './games/moveCards';
+import Shogi from './games/shogi';
+import MiniSports from './games/miniSports';
+import RolePass from './games/rolePass';
+import WordCode from './games/wordCode';
+import BluffPlay from './games/bluffPlay';
+import SecretLetter from './games/secretLetter';
+
 export const GAME_CATEGORIES = [
   { id: 'classic', label: '经典桌面' },
   { id: 'arcade', label: '街机动作' },
@@ -185,6 +195,15 @@ export const games: OfficialGameEntry[] = [
   { slug: 'dice-bluff', category: 'board', title: '大话骰', site: '摇骰叫点与开盅，单人对电脑或同机传手机', tip: '没人叫过 1 时，1 点可当任意点；叫点要越叫越大。提示只建议，不会代叫。', canvasId: 'd7f1b5c9-4a62-4e08-b13d-9f5c2a7e0468', component: DiceBluff, saves: '仅当前页面保留对局，刷新或离开重开，不保存未完成对局。' },
   { slug: 'dice-stop', category: 'board', title: '骰子停手', site: '四骰配对推进列标记，继续还是停手', tip: '一回合最多占 3 列临时标记，贪多容易爆掉。提示只建议，不会代操作。', canvasId: 'e8a2c6d0-5b73-4f19-824e-0a6d3b8f1579', component: DiceStop, saves: '仅当前页面保留对局，刷新或离开重开，不保存未完成对局。' },
   { slug: 'number-deduce', category: 'puzzle', title: '数字推理', site: '黑白数字牌推理，人机或同机双人', tip: '利用从小到大的排序缩小范围；没把握时可以停手。提示只建议，不会代猜。', canvasId: 'f9b3d7e1-6c84-4a20-935f-1b7e4c9a2680', component: NumberDeduce, saves: '仅当前页面保留对局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'number-meld', category: 'board', title: '数字组牌', site: '四色数字组顺组刻，首次出门三十点', tip: '先凑够出门点数再拆组；提示只建议，不会代出。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000001', component: NumberMeld, saves: '仅当前页面保留对局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'bell-match', category: 'board', title: '抢铃配对', site: '翻水果牌抢铃，总数恰五可抢', tip: '看清场上总数再抢；抢错会扣分。电脑有反应延迟。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000002', component: BellMatch, saves: '仅当前页面保留比分，刷新或离开重开。' },
+  { slug: 'move-cards', category: 'board', title: '移牌对弈', site: '五乘五招式牌走子，人机或同机双人', tip: '先选招式再走子；吃主将或抵达主阵即胜。提示只建议，不会代走。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000003', component: MoveCards, saves: '仅当前页面保留棋局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'shogi', category: 'board', title: '将棋', site: '九乘九成驹与打入，人机或同机双人', tip: '打入注意二步和底线限制；提示只高亮，不会代走。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000004', component: Shogi, saves: '仅当前页面保留棋局，刷新或离开重开，不保存未完成对局。' },
+  { slug: 'mini-sports', category: 'sports', title: '迷你运动会', site: '反应灯、比大小、停表手三项合集', tip: '三项累计总分；同机多人轮流上阵。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000005', component: MiniSports, saves: '仅当前页面保留比分，刷新或离开重开。' },
+  { slug: 'role-pass', category: 'party', title: '传手机发身份', site: '离线发身份与夜晚流程助手，四到十人', tip: '看身份时遮好屏幕；夜晚提示只给法官流程，不代裁定。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000006', component: RolePass, saves: '仅当前页面保留本局身份与进度，刷新或离开重开。' },
+  { slug: 'word-code', category: 'party', title: '词语暗号', site: '五乘五词板，队长给线索队员猜词', tip: '队长看颜色图时请遮罩；猜到刺客立即失败。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000007', component: WordCode, saves: '仅当前页面保留本局词板，刷新或离开重开。' },
+  { slug: 'bluff-play', category: 'party', title: '质疑出牌', site: '声明目标牌，下家相信或质疑', tip: '空牌可冒充目标；质疑后翻开判真假。无饮酒。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000008', component: BluffPlay, saves: '仅当前页面保留对局，刷新或离开重开。' },
+  { slug: 'secret-letter', category: 'board', title: '密信推理', site: '数字牌效果与密信标记，人机或同机', tip: '侍女可保护；打出公主会出局。提示只建议，不会代打。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000009', component: SecretLetter, saves: '仅当前页面保留对局，刷新或离开重开，不保存未完成对局。' },
 ];
 
 export const bonus: GameEntry[] = [

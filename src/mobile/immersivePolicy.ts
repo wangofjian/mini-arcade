@@ -400,6 +400,16 @@ export const IMMERSIVE_POLICY: Record<string, GameImmersivePolicy> = {
   'dice-bluff': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：选数量与点数叫点或开盅，传手机有交接遮罩；不强加方向键。' },
   'dice-stop': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：掷骰、选配对、继续或停手；提示只建议，不强加方向键。' },
   'number-deduce': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：点对方的牌再选数字；同机双人交接有遮罩；不强加方向键。' },
+  'number-meld': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：点选手牌组合打出或摸牌；同机有交接；提示只建议；不强加方向键。' },
+  'bell-match': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：翻牌与按座位抢铃；不强加方向键。' },
+  'move-cards': { kind: 'touch', layout: 'banded', logical: { w: 420, h: 520 }, notes: '点招式与棋盘落子；提示只建议；不强加方向键。' },
+  shogi: { kind: 'touch', layout: 'banded', logical: { w: 420, h: 520 }, notes: '点选棋子/持驹与落点；棋盘自适应宽度；不强加方向键。' },
+  'mini-sports': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：各小项目按钮操作；不强加方向键。' },
+  'role-pass': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：传手机查看身份与流程按钮；不强加方向键。' },
+  'word-code': { kind: 'touch', layout: 'banded', logical: { w: 520, h: 640 }, notes: '点词板猜词，队长可遮罩颜色图；不强加方向键。' },
+  'bluff-play': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：选牌声明、相信或质疑，传手机遮罩；不强加方向键。' },
+  'secret-letter': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：摸牌出牌与选目标，传手机遮罩；不强加方向键。' },
+
   'hue-follow': { kind: 'touch', layout: 'banded', logical: { w: 880, h: 600 }, notes: '触控点牌与出牌、摸牌、换色按钮；同机双人轮流，不强加方向键。' },
   'lily-cross': {
     kind: 'pad',
@@ -510,4 +520,14 @@ export const GAME_SOURCE_FILES: Record<string, string> = {
   'dice-bluff': 'src/games/diceBluff.tsx',
   'dice-stop': 'src/games/diceStop.tsx',
   'number-deduce': 'src/games/numberDeduce.tsx',
+  'number-meld': 'src/games/numberMeld.tsx',
+  'bell-match': 'src/games/bellMatch.tsx',
+  'move-cards': 'src/games/moveCards.tsx',
+  shogi: 'src/games/shogi.tsx',
+  'mini-sports': 'src/games/miniSports.tsx',
+  'role-pass': 'src/games/rolePass.tsx',
+  'word-code': 'src/games/wordCode.tsx',
+  'bluff-play': 'src/games/bluffPlay.tsx',
+  'secret-letter': 'src/games/secretLetter.tsx',
+
 };
