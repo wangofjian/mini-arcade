@@ -822,3 +822,93 @@ body.is-immersive-play .gomoku-vs-room {
   .pwa-banners { padding: 0 10px; }
   .pwa-banner-actions .gc-btn { min-height: 44px; }
 }
+
+/* 大厅：搜索、收藏、最近玩过 */
+.hall-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.hall-search-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+  border-radius: 8px;
+  border: 1px solid var(--gc-border);
+  background: var(--gc-bg-elevated);
+  color: var(--gc-text);
+  padding: 8px 12px;
+  box-sizing: border-box;
+}
+.hall-result-note {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--gc-text-secondary);
+}
+.hall-empty {
+  padding: 14px;
+  border: 1px dashed var(--gc-border);
+  border-radius: 8px;
+  color: var(--gc-text-secondary);
+}
+.hall-card {
+  position: relative;
+  min-width: 0;
+  display: flex;
+}
+.hall-card-link {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 48px !important;
+}
+.hall-fav {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--gc-border);
+  background: var(--gc-bg-elevated);
+  color: var(--gc-text-secondary);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hall-fav.is-fav {
+  color: #e0a100;
+  border-color: #e0a100;
+}
+.hall-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hall-chip-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gc-border);
+  background: var(--gc-bg-elevated);
+  color: var(--gc-text);
+  text-decoration: none;
+}
+.hall-mini-btn {
+  margin-left: auto;
+  border: 1px solid var(--gc-border);
+  background: transparent;
+  color: var(--gc-text-secondary);
+  border-radius: 6px;
+  padding: 4px 10px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.hall-quick {
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--gc-border);
+}

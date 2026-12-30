@@ -2,7 +2,7 @@
 
 export const SHOGI_RULES_NOTE =
   '采用标准棋子与成驹。打入：禁止二步；步/香/桂不能打在无法前进的底线（桂含倒数第二线）。' +
-  '本版暂不检测「打步诘」（用步打入直接将死），请自行避免。升变成长：进入对方阵（最近三行）或在阵内移动可成。';
+  '禁止「打步诘」：用步打入直接将死为非法（用步走动将死、用其他棋子打入将死可以）。升变成长：进入对方阵（最近三行）或在阵内移动可成。';
 
 export type SgSide = 'b' | 'w'; // b=先手下方，w=后手上方
 export type SgKind = 'K' | 'R' | 'B' | 'G' | 'S' | 'N' | 'L' | 'P' | '+R' | '+B' | '+S' | '+N' | '+L' | '+P';
@@ -167,6 +167,11 @@ function canPromoteKind(kind: SgKind): boolean {
 }
 
 export function legalMoves(s: SgState, side: SgSide = s.turn): SgMove[] {
+  return legalMovesInner(s, side, 0);
+}
+
+/** depth 限制打步诘判定的递归层数，防御异常局面。 */
+function legalMovesInner(s: SgState, side: SgSide, depth: number): SgMove[] {
   if (s.winner) return [];
   const moves: SgMove[] = [];
   for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
@@ -203,6 +208,7 @@ export function legalMoves(s: SgState, side: SgSide = s.turn): SgMove[] {
       const board = cloneBoard(s.board);
       board[r][c] = { side, kind };
       if (isInCheck(board, side)) continue;
+      if (kind === 'P' && depth < 4 && isUchifuzume(s, side, board, depth)) continue;
       moves.push({ type: 'drop', kind, to: { r, c } });
     }
   }
@@ -226,6 +232,29 @@ function canDrop(s: SgState, side: SgSide, kind: SgKind, to: SgPos): boolean {
     }
   }
   return true;
+}
+
+/** 打步诘：步打入后对方被将军且无任何合法应手。 */
+function isUchifuzume(
+  s: SgState,
+  side: SgSide,
+  board: (SgPiece | null)[][],
+  depth: number,
+): boolean {
+  const enemy: SgSide = side === 'b' ? 'w' : 'b';
+  if (!isInCheck(board, enemy)) return false;
+  const handSide = { ...s.hand[side] };
+  handSide.P = (handSide.P ?? 1) - 1;
+  if ((handSide.P ?? 0) <= 0) delete handSide.P;
+  const next: SgState = {
+    board,
+    turn: enemy,
+    hand: { ...s.hand, [side]: handSide },
+    winner: null,
+    winReason: '',
+    checked: true,
+  };
+  return legalMovesInner(next, enemy, depth + 1).length === 0;
 }
 
 function captureToHand(kind: SgKind): SgKind {

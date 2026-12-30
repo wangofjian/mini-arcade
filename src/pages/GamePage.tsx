@@ -1,11 +1,21 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { findGame } from '../catalog';
+import { allEntries, findGame } from '../catalog';
 import { NotFoundPage } from './NotFound';
 import { LandscapeHint } from '../mobile/LandscapeHint';
+import { loadHallPrefs, pushRecent, saveRecent } from '../rules/hallPrefs';
+
+const KNOWN = new Set(allEntries.map((g) => g.slug));
 
 export function GamePage() {
   const { slug } = useParams();
   const game = findGame(slug);
+  const found = game?.slug;
+  useEffect(() => {
+    if (!found) return;
+    const prefs = loadHallPrefs(KNOWN);
+    saveRecent(pushRecent(prefs.recent, found));
+  }, [found]);
   if (!game) return <NotFoundPage />;
   const Game = game.component;
   return (

@@ -1,9 +1,11 @@
-import { Page, Text, Button, Select, useState } from '../compat/grok-canvas';
+import { Page, Text, Button, Select, useEffect, useState } from '../compat/grok-canvas';
 import { ImmersiveFrame } from '../mobile/ImmersiveFrame';
 import {
   ROLE_DEFS, aliveCount, advanceNight, defaultNames, eliminate, goVote, hideAndPass,
   recommendRoles, revealRole, startRolePass, type RoleId, type RolePassState,
 } from '../rules/rolePass';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { NINE_SAVE_KEYS, hideRoleOnRestore, validateRolePassSave, type RolePassSave } from '../rules/nineSaves';
 
 const big = (bg: string) => ({
   minHeight: 56, width: '100%', borderRadius: 14, border: 'none', background: bg, color: '#fff',
@@ -14,12 +16,17 @@ const field = { minHeight: 40, fontSize: 15, borderRadius: 8, border: '1px solid
 const ALL_ROLES: RoleId[] = ['villager', 'wolf', 'seer', 'guard', 'witch', 'hunter'];
 
 export default function RolePass() {
-  const [count, setCount] = useState(6);
-  const [names, setNames] = useState(() => defaultNames(6));
-  const [roles, setRoles] = useState<RoleId[]>(() => recommendRoles(6));
-  const [s, setS] = useState<RolePassState | null>(null);
+  const [restored] = useState<RolePassSave | null>(() => readMatchSave(NINE_SAVE_KEYS.rolePass, validateRolePassSave));
+  const [count, setCount] = useState(restored?.count ?? 6);
+  const [names, setNames] = useState(() => restored?.names ?? defaultNames(6));
+  const [roles, setRoles] = useState<RoleId[]>(() => restored?.roles ?? recommendRoles(6));
+  const [s, setS] = useState<RolePassState | null>(() => (restored?.state ? hideRoleOnRestore(restored.state) : null));
   const [err, setErr] = useState('');
-  const [seed, setSeed] = useState(20261230);
+  const [seed, setSeed] = useState(restored?.seed ?? 20261230);
+
+  useEffect(() => {
+    writeMatchSave(NINE_SAVE_KEYS.rolePass, { state: s, count, names, roles, seed });
+  }, [s, count, names, roles, seed]);
 
   const changeCount = (n: number) => {
     setCount(n);
@@ -48,6 +55,7 @@ export default function RolePass() {
         pageActions={controls}
       >
         <div style={{ width: 'min(94vw, 680px)', padding: 12, boxSizing: 'border-box', background: '#1b2430', color: '#f4f1ea', borderRadius: 12 }}>
+          {restored?.state ? <p style={{ fontSize: 12, opacity: 0.85, marginTop: 0 }}>已恢复上次本局进度（保存在本机）。身份只在当前玩家点「查看身份」后显示。</p> : null}
           {!s ? (
             <div>
               <Select label="人数" value={String(count)} onChange={(v: string) => changeCount(Number(v))}

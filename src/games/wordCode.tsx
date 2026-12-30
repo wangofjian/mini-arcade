@@ -1,19 +1,27 @@
-import { Page, Text, Button, Select, useState } from '../compat/grok-canvas';
+import { Page, Text, Button, Select, useEffect, useState } from '../compat/grok-canvas';
 import { ImmersiveFrame } from '../mobile/ImmersiveFrame';
 import {
   campLabel, createWordCode, endGuessTurn, guessCell, submitClue, type Camp, type WordCodeState,
 } from '../rules/wordCode';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { NINE_SAVE_KEYS, validateWordCodeSave, type WordCodeSave } from '../rules/nineSaves';
 
 const campColor: Record<Camp, string> = {
   red: '#c0392b', blue: '#2471a3', neutral: '#7f8c8d', assassin: '#1a1a1a',
 };
 
 export default function WordCode() {
-  const [starter, setStarter] = useState<'red' | 'blue'>('red');
-  const [s, setS] = useState<WordCodeState | null>(null);
+  const [restored] = useState<WordCodeSave | null>(() => readMatchSave(NINE_SAVE_KEYS.wordCode, validateWordCodeSave));
+  const [starter, setStarter] = useState<'red' | 'blue'>(restored?.starter ?? 'red');
+  const [s, setS] = useState<WordCodeState | null>(restored?.state ?? null);
   const [clue, setClue] = useState('');
   const [count, setCount] = useState(2);
-  const [cover, setCover] = useState(false);
+  // 恢复时若轮到队长，先遮住颜色图，等队长接手再显示
+  const [cover, setCover] = useState(!!restored?.state && restored.state.phase === 'captain');
+
+  useEffect(() => {
+    writeMatchSave(NINE_SAVE_KEYS.wordCode, { state: s, starter });
+  }, [s, starter]);
 
   const restart = () => {
     setS(createWordCode((Date.now() % 100000) + 3, starter));
@@ -38,6 +46,7 @@ export default function WordCode() {
         pageActions={controls}
       >
         <div style={{ width: 'min(96vw, 520px)', padding: 10, boxSizing: 'border-box', background: '#15202b', color: '#f4f1ea', borderRadius: 12 }}>
+          {restored?.state ? <p style={{ fontSize: 12, opacity: 0.85, marginTop: 0 }}>已恢复上次词板与进度（保存在本机）。</p> : null}
           {!s ? (
             <div>
               <Select label="先手" value={starter} onChange={(v: string) => setStarter(v as 'red' | 'blue')}

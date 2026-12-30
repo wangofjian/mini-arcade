@@ -4,11 +4,18 @@ import {
   FRUIT_EMOJI, FRUIT_LABEL, aiRingDelayMs, createBellMatch, flipCard, fruitTotals, ringBell,
   shouldAiRing, type BellMode, type BellState,
 } from '../rules/bellMatch';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { NINE_SAVE_KEYS, validateBellSave, type BellSave } from '../rules/nineSaves';
 
 export default function BellMatch() {
-  const [mode, setMode] = useState<BellMode>('ai');
-  const [humans, setHumans] = useState(2);
-  const [s, setS] = useState<BellState>(() => createBellMatch('ai', 1, (Date.now() % 10000) + 1));
+  const [restored] = useState<BellSave | null>(() => readMatchSave(NINE_SAVE_KEYS.bellMatch, validateBellSave));
+  const [mode, setMode] = useState<BellMode>(restored?.mode ?? 'ai');
+  const [humans, setHumans] = useState(restored?.humans ?? 2);
+  const [s, setS] = useState<BellState>(() => restored?.state ?? createBellMatch('ai', 1, (Date.now() % 10000) + 1));
+
+  useEffect(() => {
+    writeMatchSave(NINE_SAVE_KEYS.bellMatch, { state: s, mode, humans });
+  }, [s, mode, humans]);
   const timer = useRef<number | null>(null);
 
   const restart = (m = mode) => {
@@ -50,6 +57,7 @@ export default function BellMatch() {
         pageActions={controls}
       >
         <div style={{ width: 'min(94vw, 640px)', padding: 12, boxSizing: 'border-box', background: '#143d2b', color: '#f4f1ea', borderRadius: 12 }}>
+          {restored ? <p style={{ fontSize: 12, opacity: 0.85 }}>已恢复上次的比分与牌堆，刷新或离开后也会保留。</p> : null}
           <p style={{ lineHeight: 1.5 }}>{s.message}</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minHeight: 88 }}>
             {s.open.slice(-6).map((c, i) => (
