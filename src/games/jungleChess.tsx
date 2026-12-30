@@ -4,6 +4,8 @@ import {
   ANIMAL_NAME, J_COLS, J_ROWS, aiJungleMove, applyJungleMove, colOf, createJungle, denOwner, isRiver,   movesFrom, rowOf, sideName, trapOwner, hintJungle,
   type JungleHint, type JungleLevel, type JungleState, type Side,
 } from '../rules/jungleChess';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, validateJungleSave, type JungleSave } from '../rules/fifteenSaves';
 
 const CELL = 48;
 const PAD = 10;
@@ -11,11 +13,16 @@ const W = J_COLS * CELL + PAD * 2;
 const H = J_ROWS * CELL + PAD * 2;
 
 export default function JungleChess() {
-  const [mode, setMode] = useState<'ai' | 'two'>('ai');
-  const [level, setLevel] = useState<JungleLevel>('medium');
-  const [human, setHuman] = useState<Side>(0);
-  const [s, setS] = useState<JungleState>(() => createJungle());
-  const [history, setHistory] = useState<JungleState[]>([]);
+  const [restored] = useState<JungleSave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.jungleChess, validateJungleSave));
+  const [mode, setMode] = useState<'ai' | 'two'>(restored?.mode ?? 'ai');
+  const [level, setLevel] = useState<JungleLevel>(restored?.level ?? 'medium');
+  const [human, setHuman] = useState<Side>(restored?.human ?? 0);
+  const [s, setS] = useState<JungleState>(() => restored?.state ?? createJungle());
+  const [history, setHistory] = useState<JungleState[]>(restored?.history ?? []);
+
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.jungleChess, { state: s, history: history.slice(-1000), mode, level, human });
+  }, [s, history, mode, level, human]);
   const [sel, setSel] = useState<number | null>(null);
   const [hint, setHint] = useState<JungleHint | null>(null);
 
@@ -109,6 +116,7 @@ export default function JungleChess() {
         }
       >
         <div style={{ width: 'min(94vw, 420px)', margin: '0 auto' }}>
+          {restored ? <p role="status" style={{ fontSize: 12, opacity: 0.85, margin: '4px 0' }}>已恢复上次棋局（含模式与撤销记录），刷新或离开后也会保留。</p> : null}
           <p role="status" style={{ margin: '4px 0' }}>{hint ? hint.reason : status}</p>
           <svg viewBox={'0 0 ' + W + ' ' + H} width="100%" role="img" aria-label="斗兽棋棋盘" style={{ display: 'block', touchAction: 'manipulation', background: '#e9d7a8', borderRadius: 10 }}>
             {Array.from({ length: J_ROWS * J_COLS }, (_, i) => {
@@ -151,7 +159,7 @@ export default function JungleChess() {
             <Button label="重新开始" onClick={restart} />
           </div>
           <p style={{ fontSize: 13, lineHeight: 1.7 }}>
-            红方在下、蓝方在上，红方先走。每次横或竖走一格。等级：象 8、狮 7、虎 6、豹 5、狼 4、狗 3、猫 2、鼠 1，可吃同级或较低的敌子；鼠可吃象，象不能吃鼠。只有鼠能下水，水里的鼠与岸上的棋不能互相吃。狮、虎可直线跳过小河，河中有鼠挡路则不能跳。走进对方陷阱的棋子战力归零，对方任何棋子都能吃掉它。进入对方兽穴或吃光对方棋子即胜，不能进入己方兽穴。提示只高亮建议，不会代走。棋局只留在当前页面。
+            红方在下、蓝方在上，红方先走。每次横或竖走一格。等级：象 8、狮 7、虎 6、豹 5、狼 4、狗 3、猫 2、鼠 1，可吃同级或较低的敌子；鼠可吃象，象不能吃鼠。只有鼠能下水，水里的鼠与岸上的棋不能互相吃。狮、虎可直线跳过小河，河中有鼠挡路则不能跳。走进对方陷阱的棋子战力归零，对方任何棋子都能吃掉它。进入对方兽穴或吃光对方棋子即胜，不能进入己方兽穴。提示只高亮建议，不会代走。棋局自动保存在本机，刷新或离开后可继续。
           </p>
         </div>
       </ImmersiveFrame>

@@ -4,8 +4,12 @@ import {ImmersiveFrame} from '../mobile/ImmersiveFrame';
 import {useImmersivePlay} from '../mobile/immersivePlay';
 import {useStageFit} from '../mobile/useStageFit';
 import {createGo,place,pass,resign,hintGo,aiGo,score,type GoHint} from '../rules/go';
+import {readMatchSave,writeMatchSave} from '../rules/matchSave';
+import {FIFTEEN_SAVE_KEYS,validateGoSave,type GoSave} from '../rules/fifteenSaves';
 export default function Go(){
- const [s,setS]=useState(createGo),[humanBoth,setHumanBoth]=useState(false),[h,setH]=useState<GoHint|null>(null),[paused,setPaused]=useState(false);
+ const [restored]=useState<GoSave|null>(()=>readMatchSave(FIFTEEN_SAVE_KEYS.go,validateGoSave));
+ const [s,setS]=useState(()=>restored?.state??createGo()),[humanBoth,setHumanBoth]=useState(restored?.humanBoth??false),[h,setH]=useState<GoHint|null>(null),[paused,setPaused]=useState(false);
+ useEffect(()=>{writeMatchSave(FIFTEEN_SAVE_KEYS.go,{state:s,humanBoth});},[s,humanBoth]);
  const stage=useRef<HTMLDivElement|null>(null);const {active}=useImmersivePlay();const fit=useStageFit(stage,1,1,active,true);
  useEffect(()=>{const hide=()=>{if(document.hidden)setPaused(true);};document.addEventListener('visibilitychange',hide);return()=>document.removeEventListener('visibilitychange',hide);},[]);
  useEffect(()=>{if(humanBoth||s.ended||s.turn!==2||paused)return;const t=setTimeout(()=>{setS(x=>aiGo(x));setH(null);},400);return()=>clearTimeout(t);},[s,humanBoth,paused]);
@@ -13,8 +17,9 @@ export default function Go(){
  const reset=(both=humanBoth)=>{setHumanBoth(both);setS(createGo());setH(null);setPaused(false);};
  const controls=<><Button label="停一手" disabled={!can} onClick={()=>{setS(pass(s));setH(null);}}/><Button label="认输" disabled={!can} onClick={()=>{setS(resign(s));setH(null);}}/><Button label="提示一步" disabled={!can} onClick={()=>setH(hintGo(s))}/><Button label="清除高亮" onClick={()=>setH(null)}/><Button label="重开" onClick={()=>reset()}/><Button label={paused?'继续':'暂停'} onClick={()=>setPaused(!paused)}/></>;
  const px=active?Math.max(180,Math.min(fit.width,fit.height-150,480)):450;
- return <Page title="围棋入门" width="wide" lang="zh-Hans" summary="9路围棋：合法提子、禁自杀、简单劫与简化面积计分。"><ImmersiveFrame layout="banded" stageRef={stage} scrollStage intro={<p>可点「全屏游玩」，触控落子。默认你执黑对AI；可重开切本机双人。只存当前页面，不恢复未完成棋局。</p>} hudActions={controls} hudStats={<span>{s.ended?'终局':s.turn===1?'黑方':'白方'} · 提子 黑{s.captures[1]} / 白{s.captures[2]}</span>}>
+ return <Page title="围棋入门" width="wide" lang="zh-Hans" summary="9路围棋：合法提子、禁自杀、简单劫与简化面积计分。"><ImmersiveFrame layout="banded" stageRef={stage} scrollStage intro={<p>可点「全屏游玩」，触控落子。默认你执黑对AI；可重开切本机双人。棋局自动保存在本机，刷新或离开后可继续。</p>} hudActions={controls} hudStats={<span>{s.ended?'终局':s.turn===1?'黑方':'白方'} · 提子 黑{s.captures[1]} / 白{s.captures[2]}</span>}>
  <div style={{maxWidth:600,padding:8,boxSizing:'border-box'}}>
+ {restored?<p style={{fontSize:12,opacity:0.85,margin:'4px 0'}}>已恢复上次棋局，刷新或离开后也会保留。</p>:null}
  <div style={{display:'flex',flexWrap:'wrap',gap:6}}>{controls}<Button label={humanBoth?'换人机（重开）':'换双人（重开）'} onClick={()=>reset(!humanBoth)}/></div>
  <p role="status">{paused?'已暂停':s.message} · {s.ended?`胜方：${tally.winner===1?'黑':'白'}；盘面 黑${tally.black} / 白${tally.white}（白含6.5贴目）`:`轮到${s.turn===1?'黑方':'白方'}，第${s.ply+1}手`}</p>
  <svg role="grid" aria-label="九路围棋棋盘" viewBox="0 0 450 450" style={{width:active?px:'min(92vw,450px)',maxWidth:'100%',height:'auto',display:'block',background:'#d3ac70',borderRadius:10,touchAction:'manipulation'}}>

@@ -5,6 +5,8 @@ import {
   nextAfterBust, pairingOptions, pairings, rollDiceStop, stopTurn,
   type DsHint, type DsMode, type DsState,
 } from '../rules/diceStop';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, validateDiceStopSave, type DiceStopSave } from '../rules/fifteenSaves';
 
 const COLORS = ['#d9534f', '#2b7fd6', '#3aa35a', '#e0a020'];
 
@@ -25,10 +27,15 @@ function Die({ value }: { value: number }) {
 }
 
 export default function DiceStop() {
-  const [mode, setMode] = useState<DsMode>('ai');
-  const [count, setCount] = useState(2);
-  const [s, setS] = useState<DsState>(() => createDiceStop('ai', 2, (Date.now() % 100000) + 1));
+  const [restored] = useState<DiceStopSave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.diceStop, validateDiceStopSave));
+  const [mode, setMode] = useState<DsMode>(restored?.mode ?? 'ai');
+  const [count, setCount] = useState(restored?.count ?? 2);
+  const [s, setS] = useState<DsState>(() => restored?.state ?? createDiceStop('ai', 2, (Date.now() % 100000) + 1));
   const [hint, setHint] = useState<DsHint | null>(null);
+
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.diceStop, { state: s, mode, count });
+  }, [s, mode, count]);
 
   const restart = (m = mode, n = count) => { setS(createDiceStop(m, n, (Date.now() % 100000) + 23)); setHint(null); };
 
@@ -73,6 +80,7 @@ export default function DiceStop() {
         }
       >
         <div style={{ width: 'min(94vw, 460px)', margin: '0 auto', boxSizing: 'border-box' }}>
+          {restored ? <p style={{ fontSize: 12, opacity: 0.85, margin: '4px 0' }}>已恢复上次对局，刷新或离开后也会保留。</p> : null}
           <p role="status" style={{ margin: '4px 0' }}>{hint ? hint.reason : status}{s.phase === 'bust' ? ' · 本回合爆掉！' : ''}</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
             {s.players.map((p, i) => (
@@ -142,7 +150,7 @@ export default function DiceStop() {
           </details>
 
           <p style={{ fontSize: 13, lineHeight: 1.7 }}>
-            每回合掷 4 颗骰子，把它们两两配对，得到两个和，分别把对应列的标记向上推一格。列从 2 到 12，高度依次为 3、5、7、9、11、13、11、9、7、5、3。每回合最多在 3 列上放临时标记；如果三种配对都不能让任何标记前进，本回合爆掉，临时进度全部清空，换下一位。每次推进后可以继续掷，也可以停手：停手后临时进度变成永久。已被别人占满顶端的列不能再推进。先占满 3 列顶端的人获胜。提示只建议配对或是否停手，不会代操作。对局只留在当前页面。
+            每回合掷 4 颗骰子，把它们两两配对，得到两个和，分别把对应列的标记向上推一格。列从 2 到 12，高度依次为 3、5、7、9、11、13、11、9、7、5、3。每回合最多在 3 列上放临时标记；如果三种配对都不能让任何标记前进，本回合爆掉，临时进度全部清空，换下一位。每次推进后可以继续掷，也可以停手：停手后临时进度变成永久。已被别人占满顶端的列不能再推进。先占满 3 列顶端的人获胜。提示只建议配对或是否停手，不会代操作。对局自动保存在本机，刷新或离开后可继续。
           </p>
         </div>
       </ImmersiveFrame>

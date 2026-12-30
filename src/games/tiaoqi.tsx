@@ -30,6 +30,8 @@ import {
   type TiaoqiHint,
   type TiaoqiState,
 } from '../rules/tiaoqi';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, validateTiaoqiSave, type TiaoqiSave } from '../rules/fifteenSaves';
 
 const SIZE = 16;
 
@@ -42,11 +44,16 @@ export default function App() {
   const vw = bounds.maxX - bounds.minX + pad * 2;
   const vh = bounds.maxY - bounds.minY + pad * 2;
   const fit = useStageFit(stageRef, vw, vh, immersive, true);
-  const [mode, setMode] = useState<'ai' | 'two'>('ai');
-  const [human, setHuman] = useState<Player>(1);
-  const [game, setGame] = useState<TiaoqiState>(() => createTiaoqi());
+  const [restored] = useState<TiaoqiSave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.tiaoqi, validateTiaoqiSave));
+  const [mode, setMode] = useState<'ai' | 'two'>(restored?.mode ?? 'ai');
+  const [human, setHuman] = useState<Player>(restored?.human ?? 1);
+  const [game, setGame] = useState<TiaoqiState>(() => restored?.game ?? createTiaoqi());
   const [sel, setSel] = useState<Axial | null>(null);
   const [hint, setHint] = useState<TiaoqiHint | null>(null);
+
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.tiaoqi, { game, mode, human });
+  }, [game, mode, human]);
 
   const restart = (nextMode = mode, nextHuman = human) => {
     setMode(nextMode);
@@ -123,6 +130,7 @@ export default function App() {
           </>
         }
       >
+        {restored ? <p role="status" style={{ fontSize: 12, opacity: 0.85, margin: '4px 0' }}>已恢复上次棋局，刷新或离开后也会保留。</p> : null}
         <Section>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
             <Button label="重新开始" variant="primary" onClick={() => restart()} />
@@ -157,7 +165,7 @@ export default function App() {
           <Section heading="规则说明（二人简化）">
             <p aria-live="polite">{hint?.reason}</p>
             <Text>
-              这是中国跳棋的六角星 121 点棋盘，本页只做相对两家的二人局：暖橙从南角出发，青蓝从北角出发，目标是把己方全部十子走到对面营地。每回合可以走到相邻空点，或越过紧邻的一枚棋子（不论颜色）落到再外侧的空点，并可以连续短跳；不能隔着空点做远程跳，四角空营可作为过路，没有四人和六人规则。先把十子全部走入对岸者获胜。人机与提示都是入门启发式，只高亮不代跳，不视为最少步数。棋局只留在当前页面，刷新或离开即重开，不保存未完成对局。
+              这是中国跳棋的六角星 121 点棋盘，本页只做相对两家的二人局：暖橙从南角出发，青蓝从北角出发，目标是把己方全部十子走到对面营地。每回合可以走到相邻空点，或越过紧邻的一枚棋子（不论颜色）落到再外侧的空点，并可以连续短跳；不能隔着空点做远程跳，四角空营可作为过路，没有四人和六人规则。先把十子全部走入对岸者获胜。人机与提示都是入门启发式，只高亮不代跳，不视为最少步数。棋局自动保存在本机，刷新或离开后可继续。
             </Text>
           </Section>
         </div>

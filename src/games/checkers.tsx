@@ -4,17 +4,24 @@ import {
   aiCheckersTurn, applyStep, applyTurn, cCol, cRow, cSideName, createCheckers, hintCheckers, isDark, isDraw, legalSteps, mustCaptureNow,
   type CSide, type CheckersHint, type CheckersLevel, type CheckersState,
 } from '../rules/checkers';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, validateCheckersSave, type CheckersSave } from '../rules/fifteenSaves';
 
 const CELL = 44;
 const PAD = 6;
 const SIZE = CELL * 8 + PAD * 2;
 
 export default function Checkers() {
-  const [mode, setMode] = useState<'ai' | 'two'>('ai');
-  const [level, setLevel] = useState<CheckersLevel>('medium');
-  const [human, setHuman] = useState<CSide>(0);
-  const [s, setS] = useState<CheckersState>(() => createCheckers());
-  const [history, setHistory] = useState<CheckersState[]>([]);
+  const [restored] = useState<CheckersSave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.checkers, validateCheckersSave));
+  const [mode, setMode] = useState<'ai' | 'two'>(restored?.mode ?? 'ai');
+  const [level, setLevel] = useState<CheckersLevel>(restored?.level ?? 'medium');
+  const [human, setHuman] = useState<CSide>(restored?.human ?? 0);
+  const [s, setS] = useState<CheckersState>(() => restored?.state ?? createCheckers());
+  const [history, setHistory] = useState<CheckersState[]>(restored?.history ?? []);
+
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.checkers, { state: s, history: history.slice(-1000), mode, level, human });
+  }, [s, history, mode, level, human]);
   const [sel, setSel] = useState<number | null>(null);
   const [hint, setHint] = useState<CheckersHint | null>(null);
 
@@ -119,6 +126,7 @@ export default function Checkers() {
         }
       >
         <div style={{ width: 'min(94vw, 440px)', margin: '0 auto' }}>
+          {restored ? <p role="status" style={{ fontSize: 12, opacity: 0.85, margin: '4px 0' }}>已恢复上次棋局（含模式与撤销记录），刷新或离开后也会保留。</p> : null}
           <p role="status" style={{ margin: '4px 0' }}>{hint ? hint.reason : status}</p>
           <svg viewBox={'0 0 ' + SIZE + ' ' + SIZE} width="100%" role="img" aria-label="国际跳棋棋盘" style={{ display: 'block', touchAction: 'manipulation', background: '#5a3b22', borderRadius: 8 }}>
             {Array.from({ length: 64 }, (_, i) => {
@@ -153,7 +161,7 @@ export default function Checkers() {
             <Button label="重新开始" onClick={restart} />
           </div>
           <p style={{ fontSize: 13, lineHeight: 1.7 }}>
-            红方在下先走。普通子只能向前斜走一格，吃子时斜跳过相邻敌子落到后面的空格；只要有子可吃就必须吃，跳完还能继续跳就必须连跳。普通子到达对方底线升为王，王可以前后斜走和斜跳；普通子跳吃升王时本回合结束。吃光对方或让对方无子可动即胜。橙色虚线圈表示必须用来吃子的棋子。提示只高亮，不会代走。棋局只留在当前页面。
+            红方在下先走。普通子只能向前斜走一格，吃子时斜跳过相邻敌子落到后面的空格；只要有子可吃就必须吃，跳完还能继续跳就必须连跳。普通子到达对方底线升为王，王可以前后斜走和斜跳；普通子跳吃升王时本回合结束。吃光对方或让对方无子可动即胜。橙色虚线圈表示必须用来吃子的棋子。提示只高亮，不会代走。棋局自动保存在本机，刷新或离开后可继续。
           </p>
         </div>
       </ImmersiveFrame>

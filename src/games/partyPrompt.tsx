@@ -1,17 +1,24 @@
-import { Page, Text, Button, Select, useState } from '../compat/grok-canvas';
+import { Page, Text, Button, Select, useEffect, useState } from '../compat/grok-canvas';
 import { ImmersiveFrame } from '../mobile/ImmersiveFrame';
 import {
   KIND_LABEL, PROMPT_PACKS, createPrompt, drawPrompt, packOf, remainingCount, setMode, setPack, setPlayers, swapPrompt,
   type PackId, type PromptMode, type PromptState,
 } from '../rules/partyPrompt';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, validatePartyPromptSave, type PartyPromptSave } from '../rules/fifteenSaves';
 
 const bigBtn = (bg: string) => ({
   minHeight: 64, flex: '1 1 140px', borderRadius: 14, border: 'none', background: bg, color: '#fff', fontSize: 22, fontWeight: 800, cursor: 'pointer', padding: '10px 14px',
 });
 
 export default function PartyPrompt() {
-  const [s, setS] = useState<PromptState>(() => createPrompt((Date.now() % 1000000) + 7));
-  const [namesText, setNamesText] = useState('');
+  const [restored] = useState<PartyPromptSave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.partyPrompt, validatePartyPromptSave));
+  const [s, setS] = useState<PromptState>(() => restored?.state ?? createPrompt((Date.now() % 1000000) + 7));
+  const [namesText, setNamesText] = useState(restored?.namesText ?? '');
+
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.partyPrompt, { state: s, namesText });
+  }, [s, namesText]);
 
   const applyNames = () => {
     const list = namesText.split(/[\s,，、]+/).map((x) => x.trim()).filter(Boolean);
@@ -39,6 +46,8 @@ export default function PartyPrompt() {
         pageActions={controls}
       >
         <div style={{ width: 'min(94vw, 680px)', padding: 12, boxSizing: 'border-box', background: '#1b2a32', color: '#f4f1ea', borderRadius: 12 }}>
+          {restored ? <p style={{ fontSize: 12, opacity: 0.85, marginTop: 0 }}>已恢复上次抽题进度、已抽记录与名单（保存在本机）。</p> : null}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}><Button label="重新开始" onClick={() => { setS(createPrompt((Date.now() % 1000000) + 7)); setNamesText(''); }} /></div>
           {hasPlayers ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }} aria-label="玩家轮流">
               {s.players.map((p, i) => (
@@ -86,7 +95,7 @@ export default function PartyPrompt() {
           </div>
 
           <p style={{ fontSize: 13, lineHeight: 1.7, opacity: 0.9 }}>
-            题库全部原创，内容健康，不含饮酒或危险任务；不想做的题目可以直接换一题或跳过。不保存抽题记录，刷新即重开。
+            题库全部原创，内容健康，不含饮酒或危险任务；不想做的题目可以直接换一题或跳过。抽题进度、已抽记录与名单自动保存在本机，刷新或离开后可继续；点「重新开始」清空。
           </p>
         </div>
       </ImmersiveFrame>

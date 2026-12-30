@@ -1,9 +1,11 @@
-import { Page, Text, Button, Select, useState } from '../compat/grok-canvas';
+import { Page, Text, Button, Select, useEffect, useState } from '../compat/grok-canvas';
 import { ImmersiveFrame } from '../mobile/ImmersiveFrame';
 import {
   ROLE_LABEL, WORD_PAIRS, defaultNames, eliminate, hideAndPass, revealWord, startWordSpy, wordFor,
   type WordSpyState,
 } from '../rules/wordSpy';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, hideWordSpyOnRestore, validateWordSpySave, type WordSpySave } from '../rules/fifteenSaves';
 
 const big = (bg: string) => ({
   minHeight: 64, width: '100%', borderRadius: 14, border: 'none', background: bg, color: '#fff', fontSize: 22, fontWeight: 800, cursor: 'pointer', padding: '10px 14px',
@@ -11,18 +13,23 @@ const big = (bg: string) => ({
 const field = { minHeight: 44, fontSize: 16, borderRadius: 8, border: '1px solid #9aa', padding: '6px 8px', boxSizing: 'border-box' as const };
 
 export default function WordSpy() {
-  const [count, setCount] = useState(5);
-  const [names, setNames] = useState<string[]>(() => defaultNames(5));
-  const [spies, setSpies] = useState(1);
-  const [blanks, setBlanks] = useState(0);
-  const [useCustom, setUseCustom] = useState(false);
-  const [customA, setCustomA] = useState('');
-  const [customB, setCustomB] = useState('');
-  const [used, setUsed] = useState<number[]>([]);
-  const [s, setS] = useState<WordSpyState | null>(null);
+  const [restored] = useState<WordSpySave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.wordSpy, validateWordSpySave));
+  const [count, setCount] = useState(restored?.count ?? 5);
+  const [names, setNames] = useState<string[]>(() => restored?.names ?? defaultNames(5));
+  const [spies, setSpies] = useState(restored?.spies ?? 1);
+  const [blanks, setBlanks] = useState(restored?.blanks ?? 0);
+  const [useCustom, setUseCustom] = useState(restored?.useCustom ?? false);
+  const [customA, setCustomA] = useState(restored?.customA ?? '');
+  const [customB, setCustomB] = useState(restored?.customB ?? '');
+  const [used, setUsed] = useState<number[]>(restored?.used ?? []);
+  const [s, setS] = useState<WordSpyState | null>(() => (restored?.state ? hideWordSpyOnRestore(restored.state) : null));
   const [err, setErr] = useState('');
   const [vote, setVote] = useState<number | null>(null);
-  const [seed, setSeed] = useState(20261230);
+  const [seed, setSeed] = useState(restored?.seed ?? 20261230);
+
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.wordSpy, { state: s, count, names, spies, blanks, useCustom, customA, customB, used, seed });
+  }, [s, count, names, spies, blanks, useCustom, customA, customB, used, seed]);
 
   const changeCount = (n: number) => {
     setCount(n);
@@ -60,6 +67,7 @@ export default function WordSpy() {
         pageActions={controls}
       >
         <div style={{ width: 'min(94vw, 680px)', padding: 12, boxSizing: 'border-box', background: '#1b2a32', color: '#f4f1ea', borderRadius: 12 }}>
+          {restored?.state ? <p style={{ fontSize: 12, opacity: 0.85, marginTop: 0 }}>已恢复上次本局进度（保存在本机）。词语只在当前这位点「点击查看身份」后显示。</p> : null}
           {!s ? (
             <div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>

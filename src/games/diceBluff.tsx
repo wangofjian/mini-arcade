@@ -4,6 +4,8 @@ import {
   aiBluffAction, bidBeats, bidText, challenge, createBluff, hintBluff, nextRound, placeBid, revealOwn, startViewing, totalDice,
   type Bid, type BluffHint, type BluffMode, type BluffState,
 } from '../rules/diceBluff';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, hideBluffDiceOnRestore, validateDiceBluffSave, type DiceBluffSave } from '../rules/fifteenSaves';
 
 const PIPS: Record<number, [number, number][]> = {
   1: [[50, 50]],
@@ -27,13 +29,18 @@ function Die({ value, dim }: { value: number; dim?: boolean }) {
 const chip = (on: boolean) => ({ minWidth: 44, minHeight: 44, borderRadius: 8, border: on ? '3px solid #d98b00' : '1px solid #b8c2c8', background: on ? '#fff2c2' : '#fff', color: '#1b2a32', fontSize: 16, fontWeight: 700, cursor: 'pointer' });
 
 export default function DiceBluff() {
-  const [mode, setMode] = useState<BluffMode>('solo');
-  const [count, setCount] = useState(3);
-  const [s, setS] = useState<BluffState>(() => createBluff('solo', 3, (Date.now() % 100000) + 5));
+  const [restored] = useState<DiceBluffSave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.diceBluff, validateDiceBluffSave));
+  const [mode, setMode] = useState<BluffMode>(restored?.mode ?? 'solo');
+  const [count, setCount] = useState(restored?.count ?? 3);
+  const [s, setS] = useState<BluffState>(() => (restored ? hideBluffDiceOnRestore(restored.state) : createBluff('solo', 3, (Date.now() % 100000) + 5)));
   const [qty, setQty] = useState(1);
   const [face, setFace] = useState(2);
   const [hint, setHint] = useState<BluffHint | null>(null);
   const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.diceBluff, { state: s, mode, count });
+  }, [s, mode, count]);
 
   const restart = (m = mode, n = count) => {
     setS(createBluff(m, n, (Date.now() % 100000) + 17));
@@ -91,6 +98,7 @@ export default function DiceBluff() {
         }
       >
         <div style={{ width: 'min(94vw, 560px)', margin: '0 auto', boxSizing: 'border-box' }}>
+          {restored ? <p style={{ fontSize: 12, opacity: 0.85, margin: '4px 0' }}>已恢复上次对局，刷新或离开后也会保留。{restored.mode === 'pass' ? '传手机模式恢复时先遮住骰子，由当前玩家自己点开查看。' : ''}</p> : null}
           <p role="status" style={{ margin: '4px 0' }}>{hint ? hint.reason : msg || status}</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
             {s.players.map((p, i) => (
@@ -181,7 +189,7 @@ export default function DiceBluff() {
           ) : null}
 
           <p style={{ fontSize: 13, lineHeight: 1.7 }}>
-            每人 5 颗骰，只有自己能看。轮流叫「数量 + 点数」，表示全场至少有这么多个这个点数。后一个叫点必须更大：先比数量，数量相同再比点数，点数顺序为 2、3、4、5、6、1（同数量时 1 最大）。本轮还没有人叫过 1 点时，1 点骰子可以当作任意点数；一旦有人叫了 1 点，本轮 1 点只算 1，不再万能。觉得上家叫得太多可以开盅：翻开所有骰子，达到所叫数量则叫点成立、开盅的人出局，否则叫点的人出局。每人 1 条命，出局后不再参加，下一轮由上一轮出局的人先叫（若已出局则顺延），直到只剩一人获胜。提示只建议，不会代叫或代开。对局只留在当前页面。
+            每人 5 颗骰，只有自己能看。轮流叫「数量 + 点数」，表示全场至少有这么多个这个点数。后一个叫点必须更大：先比数量，数量相同再比点数，点数顺序为 2、3、4、5、6、1（同数量时 1 最大）。本轮还没有人叫过 1 点时，1 点骰子可以当作任意点数；一旦有人叫了 1 点，本轮 1 点只算 1，不再万能。觉得上家叫得太多可以开盅：翻开所有骰子，达到所叫数量则叫点成立、开盅的人出局，否则叫点的人出局。每人 1 条命，出局后不再参加，下一轮由上一轮出局的人先叫（若已出局则顺延），直到只剩一人获胜。提示只建议，不会代叫或代开。对局自动保存在本机，刷新或离开后可继续。
           </p>
         </div>
       </ImmersiveFrame>

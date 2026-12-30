@@ -4,6 +4,8 @@ import {
   aiMancalaPit, applyMancala, createMancala, hintMancala, legalPits, mSideName,
   type MancalaHint, type MancalaLevel, type MancalaState, type MSide,
 } from '../rules/mancala';
+import { readMatchSave, writeMatchSave } from '../rules/matchSave';
+import { FIFTEEN_SAVE_KEYS, validateMancalaSave, type MancalaSave } from '../rules/fifteenSaves';
 
 const SEED_COLORS = ['#d9534f', '#f0ad4e', '#5bc0de', '#5cb85c', '#9b59b6', '#e67e22'];
 
@@ -23,11 +25,16 @@ function Seeds({ n, cx, cy, r }: { n: number; cx: number; cy: number; r: number 
 }
 
 export default function Mancala() {
-  const [mode, setMode] = useState<'ai' | 'two'>('ai');
-  const [level, setLevel] = useState<MancalaLevel>('medium');
-  const [human, setHuman] = useState<MSide>(0);
-  const [s, setS] = useState<MancalaState>(() => createMancala());
-  const [history, setHistory] = useState<MancalaState[]>([]);
+  const [restored] = useState<MancalaSave | null>(() => readMatchSave(FIFTEEN_SAVE_KEYS.mancala, validateMancalaSave));
+  const [mode, setMode] = useState<'ai' | 'two'>(restored?.mode ?? 'ai');
+  const [level, setLevel] = useState<MancalaLevel>(restored?.level ?? 'medium');
+  const [human, setHuman] = useState<MSide>(restored?.human ?? 0);
+  const [s, setS] = useState<MancalaState>(() => restored?.state ?? createMancala());
+  const [history, setHistory] = useState<MancalaState[]>(restored?.history ?? []);
+
+  useEffect(() => {
+    writeMatchSave(FIFTEEN_SAVE_KEYS.mancala, { state: s, history: history.slice(-1000), mode, level, human });
+  }, [s, history, mode, level, human]);
   const [hint, setHint] = useState<MancalaHint | null>(null);
 
   const restart = () => { setS(createMancala()); setHistory([]); setHint(null); };
@@ -106,6 +113,7 @@ export default function Mancala() {
         }
       >
         <div style={{ width: 'min(94vw, 440px)', margin: '0 auto' }}>
+          {restored ? <p role="status" style={{ fontSize: 12, opacity: 0.85, margin: '4px 0' }}>已恢复上次棋局（含模式与撤销记录），刷新或离开后也会保留。</p> : null}
           <p role="status" style={{ margin: '4px 0' }}>{hint ? hint.reason : status}</p>
           <svg viewBox={'0 0 ' + W + ' ' + H} width="100%" role="img" aria-label="非洲播棋棋盘" style={{ display: 'block', touchAction: 'manipulation', background: '#b9824b', borderRadius: 14 }}>
             {[{ i: 13, x: 8, label: '上仓' }, { i: 6, x: W - 8 - storeW, label: '下仓' }].map((st) => (
@@ -140,7 +148,7 @@ export default function Mancala() {
             <Button label="重新开始" onClick={restart} />
           </div>
           <p style={{ fontSize: 13, lineHeight: 1.7 }}>
-            下方先走。选己方一个有子的坑，拿起全部棋子按逆时针（下方从左往右，经右仓后沿上方从右往左，再经左仓回到下方）每坑放一颗；经过对方的仓时跳过。最后一颗落入己方仓，可以再走一步。最后一颗落入己方原本为空的坑，且正对面的坑有子时，把对面的子和这一颗一起收入己方仓。一方 6 坑全空时结束，另一方把剩下的子收进自己的仓，仓里多的一方获胜，相等为和棋。绿圈是可走的坑，提示只高亮，不会代走。棋局只留在当前页面。
+            下方先走。选己方一个有子的坑，拿起全部棋子按逆时针（下方从左往右，经右仓后沿上方从右往左，再经左仓回到下方）每坑放一颗；经过对方的仓时跳过。最后一颗落入己方仓，可以再走一步。最后一颗落入己方原本为空的坑，且正对面的坑有子时，把对面的子和这一颗一起收入己方仓。一方 6 坑全空时结束，另一方把剩下的子收进自己的仓，仓里多的一方获胜，相等为和棋。绿圈是可走的坑，提示只高亮，不会代走。棋局自动保存在本机，刷新或离开后可继续。
           </p>
         </div>
       </ImmersiveFrame>
