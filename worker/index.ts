@@ -509,15 +509,6 @@ export default {
       return json({ error: 'unavailable', message: '暂时无法创建房间，请稍后再试。' }, 503);
     }
 
-    const turnListed = path.match(/^\/api\/turn-rooms\/([^/]+)$/);
-    if (turnListed && request.method === 'GET') {
-      const code = normalizeRoomCode(decodeURIComponent(turnListed[1] ?? ''));
-      if (!isValidRoomCode(code)) return json({ exists: false, error: 'invalid', message: '房间号格式不正确。' }, 400);
-      const info = await env.TURN_ROOMS.getByName(code).info();
-      if (!info.exists) return json({ exists: false, message: '房间不存在。' }, 404);
-      return json({ exists: true, code, game: info.game, phase: info.phase, players: info.players, seats: info.seats });
-    }
-
     if (path === '/api/turn-rooms/ws' && request.method === 'GET') {
       if (request.headers.get('Upgrade') !== 'websocket') {
         return new Response('需要 WebSocket 升级。', { status: 426 });
@@ -530,6 +521,15 @@ export default {
       const forward = new URL(request.url);
       forward.searchParams.set('room', code);
       return stub.fetch(new Request(forward, request));
+    }
+
+    const turnListed = path.match(/^\/api\/turn-rooms\/([^/]+)$/);
+    if (turnListed && request.method === 'GET') {
+      const code = normalizeRoomCode(decodeURIComponent(turnListed[1] ?? ''));
+      if (!isValidRoomCode(code)) return json({ exists: false, error: 'invalid', message: '房间号格式不正确。' }, 400);
+      const info = await env.TURN_ROOMS.getByName(code).info();
+      if (!info.exists) return json({ exists: false, message: '房间不存在。' }, 404);
+      return json({ exists: true, code, game: info.game, phase: info.phase, players: info.players, seats: info.seats });
     }
 
     return json({ error: 'not_found', message: '未知接口。' }, 404);
