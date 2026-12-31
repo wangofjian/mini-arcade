@@ -102,9 +102,12 @@ export function Text(props: { children?: ReactNode }) {
 
 export type ButtonProps = {
   label: string;
-  onClick: () => void;
+  onClick?: () => void;
   variant?: ButtonVariant;
   disabled?: boolean;
+  onPointerDown?: (e: { preventDefault(): void }) => void;
+  onPointerUp?: (e: { preventDefault(): void }) => void;
+  onPointerLeave?: (e: { preventDefault(): void }) => void;
 };
 
 export function Button(props: ButtonProps) {
@@ -114,6 +117,9 @@ export function Button(props: ButtonProps) {
       className={'gc-btn' + (props.variant === 'primary' ? ' gc-btn-primary' : '')}
       disabled={props.disabled}
       onClick={props.onClick}
+      onPointerDown={props.onPointerDown}
+      onPointerUp={props.onPointerUp}
+      onPointerLeave={props.onPointerLeave}
     >
       {props.label}
     </button>

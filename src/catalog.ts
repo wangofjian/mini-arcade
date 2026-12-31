@@ -90,6 +90,17 @@ import SecretLetter from './games/secretLetter';
 import CityTycoon from './games/cityTycoon';
 import GemCraft from './games/gemCraft';
 import HexSettlers from './games/hexSettlers';
+import SlingBirds from './games/slingBirds';
+import HookGold from './games/hookGold';
+import IceFirePair from './games/iceFirePair';
+import BubbleBlast from './games/bubbleBlast';
+import OrbTrack from './games/orbTrack';
+import StickBrawl from './games/stickBrawl';
+import CaveFlight from './games/caveFlight';
+import SleepwalkGuide from './games/sleepwalkGuide';
+import KeyTower from './games/keyTower';
+import DeepShaft from './games/deepShaft';
+import HighTower from './games/highTower';
 
 export const GAME_CATEGORIES = [
   { id: 'classic', label: '经典桌面' },
@@ -210,6 +221,17 @@ export const games: OfficialGameEntry[] = [
   { slug: 'city-tycoon', category: 'board', title: '环城地产', site: '20 格环形购地加盖与收租，2–4 人人机或同机', tip: '留好流动资金防高租格；集齐同色组租金加 25%。提示只建议，不会代操作。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000010', component: CityTycoon, saves: '对局自动保存在本机浏览器（键 city-tycoon-match），刷新或离开后可继续；点「新局」重开。' },
   { slug: 'gem-craft', category: 'board', title: '宝石工坊', site: '五色筹码攒永久减免、买三阶卡迎贵族，先达 15 分胜', tip: '前期先攒低费卡减免，超 10 枚筹码需弃回；黄金可当百搭。提示只建议，不会代点。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000011', component: GemCraft, saves: '对局自动保存在本机浏览器（键 gem-craft-match），刷新或离开后可继续；点「新局」重开。' },
   { slug: 'hex-settlers', category: 'board', title: '六角拓荒', site: '7 块六角岛屿资源拓荒，修路建村升城争最长路', tip: '开局选高产交点，用银行 4:1 调配紧缺资源；4 条连续路加 2 分。提示只建议，不会代点。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000012', component: HexSettlers, saves: '对局自动保存在本机浏览器（键 hex-settlers-match），刷新或离开后可继续；点「新局」重开。' },
+  { slug: 'sling-birds', category: 'puzzle', title: '弹弓飞鸟', site: '拉弓弹射，飞行中发动技能打落堡垒小圆兽', tip: '迅羽、分羽、冲羽、爆羽各有技能；松手发射，飞行中再点一下。', canvasId: 'b2c3d4e5-2222-4f02-9b02-100000000001', component: SlingBirds, saves: '关卡解锁与星级保存在本机浏览器。' },
+  { slug: 'hook-gold', category: 'arcade', title: '挂钩淘金', site: '钩子摆动抓金块石头，限时达标过关', tip: '钻石分高体重轻；石头又沉又便宜。', canvasId: 'b2c3d4e5-2222-4f02-9b02-100000000002', component: HookGold, saves: '关卡进度保存在本机浏览器。' },
+  { slug: 'ice-fire-pair', category: 'puzzle', title: '冰火双人', site: '同屏合作，冰怕熔岩火怕水', tip: '两套按键/触控，一起踩按钮开门到各自出口。', canvasId: 'b2c3d4e5-2222-4f02-9b02-100000000003', component: IceFirePair, saves: '关卡进度保存在本机浏览器。' },
+  { slug: 'bubble-blast', category: 'arcade', title: '泡泡爆破', site: '网格放泡泡十字爆炸，人机或同机双人', tip: '炸软墙清路，别被火焰扫到。', canvasId: 'b2c3d4e5-2222-4f02-9b02-100000000004', component: BubbleBlast, saves: '玩法偏好保存在本机浏览器。' },
+  { slug: 'orb-track', category: 'arcade', title: '彩珠轨道', site: '沿轨道发射彩珠，三联同色消除', tip: '点珠串位置插入当前颜色，别让珠子进洞。', canvasId: 'b2c3d4e5-2222-4f02-9b02-100000000005', component: OrbTrack, saves: '最高分保存在本机浏览器。' },
+  { slug: 'stick-brawl', category: 'arcade', title: '火柴格斗', site: '横版火柴人近战清波次过关', tip: '左右移动跳跃出拳，一波波打倒来敌。', canvasId: 'b2c3d4e5-2222-4f02-9b02-100000000006', component: StickBrawl, saves: '关卡进度保存在本机浏览器。' },
+  { slug: 'cave-flight', category: 'arcade', title: '洞中飞行', site: '按住上升松开下降，穿起伏洞壁比距离', tip: '和蹦跳小鸟不同：要持续按住才上升。', canvasId: 'b2c3d4e5-2222-4f02-9b02-100000000007', component: CaveFlight, saves: '最佳距离保存在本机浏览器。' },
+  { slug: 'sleepwalk-guide', category: 'puzzle', title: '梦游引路', site: '角色自动前进，点机关改变路线到家', tip: '转向垫、桥、停步垫配合使用。', canvasId: 'b2c3d4e5-2222-4f02-9b02-100000000008', component: SleepwalkGuide, saves: '关卡进度保存在本机浏览器。' },
+  { slug: 'key-tower', category: 'strategy', title: '钥匙高塔', site: '轻量魔塔：打怪捡钥匙开门上楼', tip: '算好攻防再硬拼；五层小塔可通关。', canvasId: 'b2c3d4e5-2222-4f02-9b02-100000000009', component: KeyTower, saves: '通关进度保存在本机浏览器。' },
+  { slug: 'deep-shaft', category: 'arcade', title: '百层深井', site: '平台上升往下踩，避开顶刺与刺板', tip: '传送带、弹簧、窄板都有；别被顶到刺上。', canvasId: 'b2c3d4e5-2222-4f02-9b02-10000000000a', component: DeepShaft, saves: '最高层保存在本机浏览器。' },
+  { slug: 'high-tower', category: 'arcade', title: '百层高塔', site: '左右移动跳跃往上爬，计层数', tip: '和深井相反：这是向上跳。', canvasId: 'b2c3d4e5-2222-4f02-9b02-10000000000b', component: HighTower, saves: '最高层保存在本机浏览器。' },
 ];
 
 export const bonus: GameEntry[] = [

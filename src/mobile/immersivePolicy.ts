@@ -441,6 +441,18 @@ export const IMMERSIVE_POLICY: Record<string, GameImmersivePolicy> = {
   'pin-bowl': { kind: 'touch', layout: 'banded', logical: { w: 420, h: 640 }, notes: '拖动瞄准与力度，按钮或松手投球；滑条亦可。不强加方向键。' },
   'open-cell': { kind: 'touch', layout: 'banded', logical: { w: 7, h: 5 }, notes: '点选与移动纸牌，棋盘过长时可滚动。不强加方向键。' },
 
+  'sling-birds': { kind: 'touch', layout: 'banded', notes: '拖动拉弓，飞行中点画面发动技能；手机可点「全屏游玩」。' },
+  'hook-gold': { kind: 'touch', layout: 'banded', notes: '点画面放钩；手机可点「全屏游玩」。' },
+  'ice-fire-pair': { kind: 'touch', layout: 'banded', notes: '同屏双人两套触控按钮；手机可点「全屏游玩」。' },
+  'bubble-blast': { kind: 'touch', layout: 'banded', notes: '方向按钮移动并放泡泡；手机可点「全屏游玩」。' },
+  'orb-track': { kind: 'touch', layout: 'banded', notes: '点珠串插入颜色；手机可点「全屏游玩」。' },
+  'stick-brawl': { kind: 'touch', layout: 'banded', notes: '左右跳攻击按钮；手机可点「全屏游玩」。' },
+  'cave-flight': { kind: 'touch', layout: 'banded', notes: '按住上升松开下降；手机可点「全屏游玩」。' },
+  'sleepwalk-guide': { kind: 'touch', layout: 'banded', notes: '点机关；手机可点「全屏游玩」。' },
+  'key-tower': { kind: 'touch', layout: 'banded', notes: '方向按钮走格子；手机可点「全屏游玩」。' },
+  'deep-shaft': { kind: 'touch', layout: 'banded', notes: '左右触控走位；手机可点「全屏游玩」。' },
+  'high-tower': { kind: 'touch', layout: 'banded', notes: '左右与跳跃触控；手机可点「全屏游玩」。' },
+
 };
 
 
@@ -535,5 +547,16 @@ export const GAME_SOURCE_FILES: Record<string, string> = {
   'city-tycoon': 'src/games/cityTycoon.tsx',
   'gem-craft': 'src/games/gemCraft.tsx',
   'hex-settlers': 'src/games/hexSettlers.tsx',
+  'sling-birds': 'src/games/slingBirds.tsx',
+  'hook-gold': 'src/games/hookGold.tsx',
+  'ice-fire-pair': 'src/games/iceFirePair.tsx',
+  'bubble-blast': 'src/games/bubbleBlast.tsx',
+  'orb-track': 'src/games/orbTrack.tsx',
+  'stick-brawl': 'src/games/stickBrawl.tsx',
+  'cave-flight': 'src/games/caveFlight.tsx',
+  'sleepwalk-guide': 'src/games/sleepwalkGuide.tsx',
+  'key-tower': 'src/games/keyTower.tsx',
+  'deep-shaft': 'src/games/deepShaft.tsx',
+  'high-tower': 'src/games/highTower.tsx',
 
 };
