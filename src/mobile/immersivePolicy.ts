@@ -409,6 +409,9 @@ export const IMMERSIVE_POLICY: Record<string, GameImmersivePolicy> = {
   'word-code': { kind: 'touch', layout: 'banded', logical: { w: 520, h: 640 }, notes: '点词板猜词，队长可遮罩颜色图；不强加方向键。' },
   'bluff-play': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：选牌声明、相信或质疑，传手机遮罩；不强加方向键。' },
   'secret-letter': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：摸牌出牌与选目标，传手机遮罩；不强加方向键。' },
+  'city-tycoon': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：20 格环形 SVG 棋盘与购地加盖按钮；不强加方向键。' },
+  'gem-craft': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：点选宝石筹码、三阶发展卡与保留卡；不强加方向键。' },
+  'hex-settlers': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：7 块六角岛屿 SVG 顶点/边点选与建造操作；不强加方向键。' },
 
   'hue-follow': { kind: 'touch', layout: 'banded', logical: { w: 880, h: 600 }, notes: '触控点牌与出牌、摸牌、换色按钮；同机双人轮流，不强加方向键。' },
   'lily-cross': {
@@ -529,5 +532,8 @@ export const GAME_SOURCE_FILES: Record<string, string> = {
   'word-code': 'src/games/wordCode.tsx',
   'bluff-play': 'src/games/bluffPlay.tsx',
   'secret-letter': 'src/games/secretLetter.tsx',
+  'city-tycoon': 'src/games/cityTycoon.tsx',
+  'gem-craft': 'src/games/gemCraft.tsx',
+  'hex-settlers': 'src/games/hexSettlers.tsx',
 
 };
