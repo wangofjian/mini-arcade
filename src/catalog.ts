@@ -87,6 +87,9 @@ import RolePass from './games/rolePass';
 import WordCode from './games/wordCode';
 import BluffPlay from './games/bluffPlay';
 import SecretLetter from './games/secretLetter';
+import CityTycoon from './games/cityTycoon';
+import GemCraft from './games/gemCraft';
+import HexSettlers from './games/hexSettlers';
 
 export const GAME_CATEGORIES = [
   { id: 'classic', label: '经典桌面' },
@@ -204,6 +207,9 @@ export const games: OfficialGameEntry[] = [
   { slug: 'word-code', category: 'party', title: '词语暗号', site: '五乘五词板，队长给线索队员猜词', tip: '队长看颜色图时请遮罩；猜到刺客立即失败。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000007', component: WordCode, saves: '本局词板与进度自动保存在本机浏览器，刷新或离开后可继续；恢复时队长颜色图先遮住。' },
   { slug: 'bluff-play', category: 'party', title: '质疑出牌', site: '声明目标牌，下家相信或质疑', tip: '空牌可冒充目标；质疑后翻开判真假。无饮酒。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000008', component: BluffPlay, saves: '对局自动保存在本机浏览器，刷新或离开后可继续；传手机模式恢复时先隐藏手牌。' },
   { slug: 'secret-letter', category: 'board', title: '密信推理', site: '数字牌效果与密信标记，人机或同机', tip: '侍女可保护；打出公主会出局。提示只建议，不会代打。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000009', component: SecretLetter, saves: '对局自动保存在本机浏览器，刷新或离开后可继续；传手机模式恢复时先隐藏手牌。' },
+  { slug: 'city-tycoon', category: 'board', title: '环城地产', site: '20 格环形购地加盖与收租，2–4 人人机或同机', tip: '留好流动资金防高租格；集齐同色组租金加 25%。提示只建议，不会代操作。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000010', component: CityTycoon, saves: '对局自动保存在本机浏览器（键 city-tycoon-match），刷新或离开后可继续；点「新局」重开。' },
+  { slug: 'gem-craft', category: 'board', title: '宝石工坊', site: '五色筹码攒永久减免、买三阶卡迎贵族，先达 15 分胜', tip: '前期先攒低费卡减免，超 10 枚筹码需弃回；黄金可当百搭。提示只建议，不会代点。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000011', component: GemCraft, saves: '对局自动保存在本机浏览器（键 gem-craft-match），刷新或离开后可继续；点「新局」重开。' },
+  { slug: 'hex-settlers', category: 'board', title: '六角拓荒', site: '7 块六角岛屿资源拓荒，修路建村升城争最长路', tip: '开局选高产交点，用银行 4:1 调配紧缺资源；4 条连续路加 2 分。提示只建议，不会代点。', canvasId: 'a1b2c3d4-1111-4e01-8a01-000000000012', component: HexSettlers, saves: '对局自动保存在本机浏览器（键 hex-settlers-match），刷新或离开后可继续；点「新局」重开。' },
 ];
 
 export const bonus: GameEntry[] = [
