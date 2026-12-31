@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { allEntries, findGame } from '../catalog';
 import { NotFoundPage } from './NotFound';
@@ -22,7 +22,9 @@ export function GamePage() {
     <div className="game-wrap">
       <LandscapeHint />
       {game.saves ? <p className="game-save-note">{game.saves}</p> : null}
-      <Game />
+      <Suspense fallback={<p className="game-loading">游戏加载中…</p>}>
+        <Game />
+      </Suspense>
       <p className="game-back-foot">
         <Link to="/">返回游戏厅</Link>
       </p>

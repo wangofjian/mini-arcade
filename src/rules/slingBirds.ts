@@ -26,6 +26,18 @@ export const SBIRD_LEVEL_COUNT = 8;
 export const SBIRD_SETTLE_LIMIT = 7;
 
 export type BirdKind = 'swift' | 'trio' | 'dash' | 'boom';
+export const BIRD_KIND_LABEL: Record<BirdKind, string> = {
+  swift: '迅羽',
+  trio: '分羽',
+  dash: '冲羽',
+  boom: '爆羽',
+};
+export const BIRD_KIND_HINT: Record<BirdKind, string> = {
+  swift: '基础弹射鸟',
+  trio: '飞行中可一分为三',
+  dash: '飞行中可向前冲刺',
+  boom: '飞行中可爆炸清障',
+};
 export type SbPhase = 'aim' | 'fly' | 'won' | 'lost';
 export type SbBirdMatch = {
   level: number;
@@ -75,11 +87,14 @@ export const SBIRD_LEVELS: LevelDef[] = [
     hint: '先打掉下层支撑。',
     flock: ['swift', 'swift', 'dash'],
     build(w) {
-      plank(w, 600, SP_GROUND - 18, 70, 16, 'wood');
-      plank(w, 600, SP_GROUND - 70, 16, 36, 'wood');
-      plank(w, 600, SP_GROUND - 120, 60, 14, 'wood');
-      creature(w, 600, SP_GROUND - 120 - 14 - 16);
-      creature(w, 640, SP_GROUND - 18 - 16);
+      plank(w, 580, SP_GROUND - 16, 14, 16, 'wood');
+      plank(w, 640, SP_GROUND - 16, 14, 16, 'wood');
+      plank(w, 610, SP_GROUND - 40, 55, 10, 'wood');
+      plank(w, 590, SP_GROUND - 70, 12, 28, 'wood');
+      plank(w, 630, SP_GROUND - 70, 12, 28, 'wood');
+      plank(w, 610, SP_GROUND - 108, 50, 10, 'wood');
+      creature(w, 610, SP_GROUND - 108 - 10 - 16);
+      creature(w, 660, SP_GROUND - 16 - 16);
     },
   },
   {
@@ -137,12 +152,16 @@ export const SBIRD_LEVELS: LevelDef[] = [
     hint: '先拆外围再轰内部。',
     flock: ['boom', 'dash', 'trio', 'swift'],
     build(w) {
-      plank(w, 620, SP_GROUND - 40, 16, 40, 'wood');
-      plank(w, 740, SP_GROUND - 40, 16, 40, 'wood');
-      plank(w, 680, SP_GROUND - 90, 70, 14, 'stone');
-      plank(w, 680, SP_GROUND - 130, 16, 30, 'glass');
-      plank(w, 680, SP_GROUND - 170, 40, 12, 'wood');
-      creature(w, 680, SP_GROUND - 170 - 12 - 16);
+      plank(w, 610, SP_GROUND - 18, 12, 18, 'wood');
+      plank(w, 750, SP_GROUND - 18, 12, 18, 'wood');
+      plank(w, 610, SP_GROUND - 55, 12, 20, 'wood');
+      plank(w, 750, SP_GROUND - 55, 12, 20, 'wood');
+      plank(w, 680, SP_GROUND - 85, 80, 12, 'stone');
+      plank(w, 640, SP_GROUND - 120, 12, 24, 'glass');
+      plank(w, 720, SP_GROUND - 120, 12, 24, 'glass');
+      plank(w, 680, SP_GROUND - 150, 55, 10, 'wood');
+      plank(w, 680, SP_GROUND - 180, 30, 10, 'wood');
+      creature(w, 680, SP_GROUND - 180 - 10 - 16);
       creature(w, 640, SP_GROUND - 18 - 16);
       creature(w, 720, SP_GROUND - 18 - 16);
     },
@@ -307,7 +326,7 @@ export function stepSbird(m: SbBirdMatch, dt: number): SbBirdMatch {
       index: m.index + 1,
       activeIds: [],
       abilityUsed: false,
-      message: '换下一只：' + m.flock[m.index + 1],
+      message: '换下一只：' + BIRD_KIND_LABEL[m.flock[m.index + 1]],
     };
   }
   if (flyTime > SBIRD_SETTLE_LIMIT) {

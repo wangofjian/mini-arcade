@@ -5,10 +5,11 @@ interface __BaseEnv_Env {
 	ASSETS: Fetcher;
 	TETRIS_VS_ROOMS: DurableObjectNamespace<import("./worker/index").TetrisVsRoom>;
 	GOMOKU_VS_ROOMS: DurableObjectNamespace<import("./worker/index").GomokuVsRoom>;
+	TURN_ROOMS: DurableObjectNamespace<import("./worker/turnRoom").TurnRoom>;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
-		durableNamespaces: "TetrisVsRoom" | "GomokuVsRoom";
+		durableNamespaces: "TetrisVsRoom" | "GomokuVsRoom" | "TurnRoom";
 	}
 	interface Env extends __BaseEnv_Env {}
 }

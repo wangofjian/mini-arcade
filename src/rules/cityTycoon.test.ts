@@ -101,7 +101,8 @@ describe('环城地产（cityTycoon）规则', () => {
 
     const skipped = resolveDecision(decideState, false);
     expect(skipped.properties[1].owner).toBeNull();
-    expect(skipped.turn).toBe(1);
+    expect(skipped.phase).toBe('auction');
+    expect(skipped.auction?.tileIndex).toBe(1);
   });
 
   it('资金不足时自动变卖资产或破产淘汰', () => {

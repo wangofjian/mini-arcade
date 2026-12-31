@@ -57,6 +57,13 @@ export default function BubbleBlast() {
       for (const f of s.flames) {
         ctx.fillStyle = '#f80a'; ctx.fillRect(f.x * BB_TILE, f.y * BB_TILE, BB_TILE, BB_TILE);
       }
+      for (const d of s.drops) {
+        const dx = d.x * BB_TILE + BB_TILE / 2, dy = d.y * BB_TILE + BB_TILE / 2;
+        ctx.fillStyle = d.kind === 'range' ? '#42a5f5' : d.kind === 'bomb' ? '#ef5350' : '#66bb6a';
+        ctx.beginPath(); ctx.arc(dx, dy, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(d.kind === 'range' ? '射' : d.kind === 'bomb' ? '泡' : '速', dx, dy);
+      }
       const cols = ['#4fc3f7', '#ff8a65'];
       s.players.forEach((p, i) => {
         if (!p.alive) return;

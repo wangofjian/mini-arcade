@@ -39,3 +39,11 @@ new_sqlite_classes = [ "TetrisVsRoom" ]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = [ "GomokuVsRoom" ]
+
+[[durable_objects.bindings]]
+name = "TURN_ROOMS"
+class_name = "TurnRoom"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = [ "TurnRoom" ]
