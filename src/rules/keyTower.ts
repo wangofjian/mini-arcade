@@ -2,8 +2,8 @@
 import { applyLevelClear, loadLevelSave, writeLevelSave, type LevelSave, type StorageLike } from './progressSave';
 
 export const KT_SAVE_KEY = 'key-tower-save';
-export const KT_LEVEL_COUNT = 1; // one tower progress
-export const KT_FLOORS = 5;
+export const KT_LEVEL_COUNT = 1;
+export const KT_FLOORS = 8;
 export const KT_N = 9;
 
 export type KtTile = 'floor' | 'wall' | 'doorY' | 'doorB' | 'doorR' | 'stairs' | 'enemy' | 'item' | 'start';
@@ -29,11 +29,14 @@ export function saveKtProgress(save: LevelSave, storage?: StorageLike | null) {
 
 function cell(tile: KtTile, extra?: Partial<KtCell>): KtCell { return { tile, ...extra }; }
 
+const ITEM_LABEL: Record<KtItem, string> = {
+  keyY: '黄钥匙', keyB: '蓝钥匙', keyR: '红钥匙', potion: '血瓶', atk: '攻击宝石', def: '防御宝石',
+};
+
 function makeFloor(floor: number): KtCell[][] {
   const n = KT_N;
   const g: KtCell[][] = Array.from({ length: n }, () => Array.from({ length: n }, () => cell('wall')));
   for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) g[y][x] = cell('floor');
-  // border already wall
   if (floor === 0) {
     g[7][1] = cell('start');
     g[1][7] = cell('stairs');
@@ -42,7 +45,7 @@ function makeFloor(floor: number): KtCell[][] {
     g[2][7] = cell('doorY');
     g[4][1] = cell('item', { item: 'potion' });
   } else if (floor === 1) {
-    g[7][1] = cell('stairs'); // down visual unused
+    g[7][1] = cell('floor');
     g[1][7] = cell('stairs');
     g[6][2] = cell('enemy', { enemy: { hp: 60, atk: 12, def: 4, name: '红史莱姆' } });
     g[4][4] = cell('enemy', { enemy: { hp: 50, atk: 10, def: 3, name: '蝙蝠' } });
@@ -67,13 +70,43 @@ function makeFloor(floor: number): KtCell[][] {
     g[2][5] = cell('item', { item: 'atk' });
     g[6][3] = cell('doorB');
     g[6][2] = cell('item', { item: 'keyB' });
+  } else if (floor === 4) {
+    g[7][1] = cell('floor');
+    g[1][7] = cell('stairs');
+    g[4][4] = cell('enemy', { enemy: { hp: 140, atk: 22, def: 9, name: '石像守卫' } });
+    g[3][2] = cell('item', { item: 'keyY' });
+    g[3][6] = cell('doorY');
+    g[5][5] = cell('item', { item: 'potion' });
+    g[2][4] = cell('item', { item: 'def' });
+  } else if (floor === 5) {
+    g[7][1] = cell('floor');
+    g[1][7] = cell('stairs');
+    g[6][4] = cell('enemy', { enemy: { hp: 150, atk: 24, def: 10, name: '魔法师' } });
+    g[4][2] = cell('enemy', { enemy: { hp: 110, atk: 18, def: 7, name: '幽灵' } });
+    g[2][2] = cell('item', { item: 'keyB' });
+    g[2][6] = cell('doorB');
+    g[5][6] = cell('item', { item: 'atk' });
+    g[3][4] = cell('item', { item: 'potion' });
+  } else if (floor === 6) {
+    g[7][1] = cell('floor');
+    g[1][7] = cell('stairs');
+    g[5][3] = cell('enemy', { enemy: { hp: 170, atk: 26, def: 11, name: '双刀武士' } });
+    g[3][5] = cell('enemy', { enemy: { hp: 130, atk: 20, def: 8, name: '铁盔兵' } });
+    g[2][3] = cell('item', { item: 'keyR' });
+    g[2][7] = cell('doorR');
+    g[6][6] = cell('item', { item: 'potion' });
+    g[4][1] = cell('item', { item: 'def' });
+    g[6][2] = cell('doorY');
+    g[6][1] = cell('item', { item: 'keyY' });
   } else {
     g[7][1] = cell('floor');
-    g[4][4] = cell('enemy', { enemy: { hp: 160, atk: 24, def: 10, name: '塔主' } });
-    g[1][7] = cell('stairs'); // goal stairs = win when entering after boss clear path
+    g[4][4] = cell('enemy', { enemy: { hp: 220, atk: 30, def: 12, name: '塔主' } });
+    g[1][7] = cell('stairs');
     g[3][4] = cell('item', { item: 'potion' });
     g[5][4] = cell('doorR');
     g[5][3] = cell('item', { item: 'keyR' });
+    g[2][2] = cell('item', { item: 'atk' });
+    g[6][6] = cell('item', { item: 'def' });
   }
   return g;
 }
@@ -84,13 +117,12 @@ export function createKtState(): KtState {
     phase: 'play',
     floors,
     hero: { hp: 100, atk: 10, def: 5, keyY: 0, keyB: 0, keyR: 0, x: 1, y: 7, floor: 0 },
-    message: '探索高塔，捡钥匙、开门、上楼。',
+    message: '探索八层高塔，捡钥匙、开门、上楼。',
     log: ['进入第 1 层'],
   };
 }
 
 function fight(hero: KtHero, enemy: KtEnemy): { hero: KtHero; ok: boolean; log: string } {
-  // classic simplifed: damage per round = max(1, atk-def)
   let eHp = enemy.hp;
   let hHp = hero.hp;
   const dmgToE = Math.max(1, hero.atk - enemy.def);
@@ -119,7 +151,7 @@ export function ktMove(s: KtState, dx: number, dy: number): KtState {
   let message = s.message;
   let phase: KtPhase = s.phase;
 
-  const openDoor = (key: 'keyY' | 'keyB' | 'keyR', tile: KtTile) => {
+  const openDoor = (key: 'keyY' | 'keyB' | 'keyR', _tile: KtTile) => {
     if (hero[key] <= 0) { message = '缺少钥匙'; return false; }
     hero = { ...hero, [key]: hero[key] - 1 };
     floors[hero.floor][ny][nx] = cell('floor');
@@ -153,14 +185,14 @@ export function ktMove(s: KtState, dx: number, dy: number): KtState {
     if (it === 'potion') hero = { ...hero, hp: hero.hp + 40 };
     if (it === 'atk') hero = { ...hero, atk: hero.atk + 3 };
     if (it === 'def') hero = { ...hero, def: hero.def + 2 };
-    log = [...log, '获得 ' + it];
+    log = [...log, '获得 ' + ITEM_LABEL[it]];
     floors[hero.floor][ny][nx] = cell('floor');
   }
 
   if (cellNow.tile === 'stairs' || floors[hero.floor][ny][nx].tile === 'stairs') {
     if (hero.floor >= KT_FLOORS - 1) {
       hero = { ...hero, x: nx, y: ny };
-      return { ...s, hero, floors, log: [...log, '通关！'], message: '你登顶了高塔！', phase: 'won' };
+      return { ...s, hero, floors, log: [...log, '通关！'], message: '你登顶了八层高塔！', phase: 'won' };
     }
     hero = { ...hero, floor: hero.floor + 1, x: 1, y: 7 };
     log = [...log, '登上第 ' + (hero.floor + 1) + ' 层'];

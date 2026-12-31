@@ -64,7 +64,7 @@ export function createOtState(best = 0, level = 0, seed = 21): OtState {
   const q = colorOf(s); s = q.seed;
   return {
     mode: 'ready',
-    pathLen: 920,
+    pathLen: 1100,
     orbs,
     nextId: id,
     ammo: a.color,
@@ -79,26 +79,52 @@ export function createOtState(best = 0, level = 0, seed = 21): OtState {
 }
 
 /** Approximate path: rounded rectangle spiral-ish polyline */
+/** Smooth curve path (rounded spiral) */
 export function otPointAt(dist: number): { x: number; y: number } {
-  const segs = [
-    { x1: 40, y1: 80, x2: 320, y2: 80 },
-    { x1: 320, y1: 80, x2: 320, y2: 200 },
-    { x1: 320, y1: 200, x2: 60, y2: 200 },
-    { x1: 60, y1: 200, x2: 60, y2: 320 },
-    { x1: 60, y1: 320, x2: 300, y2: 320 },
-    { x1: 300, y1: 320, x2: 300, y2: 440 },
-    { x1: 300, y1: 440, x2: 100, y2: 440 },
+  // Catmull-ish sampling along control points forming a rounded track
+  const pts = [
+    { x: 40, y: 90 },
+    { x: 120, y: 70 },
+    { x: 220, y: 85 },
+    { x: 310, y: 120 },
+    { x: 330, y: 190 },
+    { x: 280, y: 240 },
+    { x: 140, y: 250 },
+    { x: 70, y: 290 },
+    { x: 80, y: 360 },
+    { x: 180, y: 390 },
+    { x: 290, y: 410 },
+    { x: 310, y: 470 },
+    { x: 200, y: 500 },
+    { x: 110, y: 520 },
   ];
-  let d = dist;
-  for (const seg of segs) {
-    const len = Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1);
-    if (d <= len) {
-      const t = d / len;
-      return { x: seg.x1 + (seg.x2 - seg.x1) * t, y: seg.y1 + (seg.y2 - seg.y1) * t };
+  // precompute segment lengths via dense samples
+  const samples: { x: number; y: number; d: number }[] = [];
+  let total = 0;
+  const steps = 24;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[i];
+    const c = pts[i + 1];
+    const d = pts[Math.min(pts.length - 1, i + 2)];
+    let prev = b;
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const x = 0.5 * ((2 * b.x) + (-a.x + c.x) * t + (2 * a.x - 5 * b.x + 4 * c.x - d.x) * t2 + (-a.x + 3 * b.x - 3 * c.x + d.x) * t3);
+      const y = 0.5 * ((2 * b.y) + (-a.y + c.y) * t + (2 * a.y - 5 * b.y + 4 * c.y - d.y) * t2 + (-a.y + 3 * b.y - 3 * c.y + d.y) * t3);
+      total += Math.hypot(x - prev.x, y - prev.y);
+      samples.push({ x, y, d: total });
+      prev = { x, y };
     }
-    d -= len;
   }
-  return { x: 100, y: 440 };
+  if (dist <= 0) return { x: samples[0].x, y: samples[0].y };
+  if (dist >= total) return { x: samples[samples.length - 1].x, y: samples[samples.length - 1].y };
+  for (let i = 0; i < samples.length; i++) {
+    if (samples[i].d >= dist) return { x: samples[i].x, y: samples[i].y };
+  }
+  return { x: samples[samples.length - 1].x, y: samples[samples.length - 1].y };
 }
 
 export function startOt(s: OtState): OtState {

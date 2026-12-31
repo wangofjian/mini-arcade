@@ -3,7 +3,7 @@
 import { isArr, isBool, isInt, isObj, isStr, isStrArr, oneOf } from './matchSave';
 
 export type CtMode = 'ai' | 'pass';
-export type CtPhase = 'jail' | 'roll' | 'decide' | 'over';
+export type CtPhase = 'jail' | 'roll' | 'decide' | 'auction' | 'trade' | 'over';
 export type CtGroup = 'brown' | 'sky' | 'amber' | 'emerald' | 'rail' | 'util';
 
 export type CtTileKind = 'start' | 'prop' | 'station' | 'utility' | 'chance' | 'tax' | 'jail';
@@ -72,11 +72,28 @@ export type CtPlayer = {
 export type CtPropertyState = {
   owner: number | null;
   houses: number; // 0..3 for prop; 0 for station/utility
+  mortgaged?: boolean;
 };
 
 export type CtPendingDecision =
   | { type: 'buy'; tileIndex: number; price: number }
   | { type: 'upgrade'; tileIndex: number; cost: number };
+
+export type CtAuction = {
+  tileIndex: number;
+  bids: Record<number, number>;
+  turn: number;
+  highest: number;
+  highestBidder: number | null;
+};
+
+export type CtTradeOffer = {
+  from: number;
+  to: number;
+  cash: number;
+  giveTiles: number[];
+  wantTiles: number[];
+};
 
 export type CtState = {
   mode: CtMode;
@@ -88,6 +105,8 @@ export type CtState = {
   phase: CtPhase;
   lastDice: [number, number] | null;
   pending: CtPendingDecision | null;
+  auction: CtAuction | null;
+  trade: CtTradeOffer | null;
   winner: number | null;
   winReason: string;
   log: string[];
@@ -166,6 +185,8 @@ export function createCityTycoon(
     phase: 'roll',
     lastDice: null,
     pending: null,
+    auction: null,
+    trade: null,
     winner: null,
     winReason: '',
     log: [`新局开始：${count} 人开局，初始资金 ¥${CT_INIT_CASH}${targetWealth > 0 ? `，目标资产 ¥${targetWealth}` : '，淘汰制'}。`],
@@ -193,6 +214,8 @@ export function ownsFullGroup(state: CtState, playerId: number, group: CtGroup):
 }
 
 export function calculateRent(state: CtState, tileIndex: number, diceSum: number): number {
+  const prop0 = state.properties[tileIndex];
+  if (prop0?.mortgaged) return 0;
   const tile = CT_TILES[tileIndex];
   const prop = state.properties[tileIndex];
   if (!tile || !prop || prop.owner === null) return 0;
@@ -519,10 +542,27 @@ export function resolveDecision(state: CtState, accept: boolean): CtState {
   const tile = CT_TILES[pending.tileIndex];
 
   if (!accept) {
+    if (pending.type === 'buy') {
+      const alive = state.players.map((pl, i) => ({ pl, i })).filter((x) => !x.pl.bankrupt);
+      const auction: CtAuction = {
+        tileIndex: pending.tileIndex,
+        bids: Object.fromEntries(alive.map((x) => [x.i, -1])),
+        turn: alive.find((x) => x.i !== state.turn)?.i ?? state.turn,
+        highest: 0,
+        highestBidder: null,
+      };
+      return {
+        ...state,
+        phase: 'auction',
+        pending: null,
+        auction,
+        log: pushLog(state.log, p.name + ' 放弃购买「' + tile.name + '」，进入拍卖。'),
+      };
+    }
     return advanceTurn({
       ...state,
       pending: null,
-      log: pushLog(state.log, `${p.name} 选择放弃${pending.type === 'buy' ? '购买' : '加盖'} ${tile.name}。`),
+      log: pushLog(state.log, p.name + ' 选择放弃加盖 ' + tile.name + '。'),
     });
   }
 
@@ -580,6 +620,15 @@ export function aiStepCityTycoon(state: CtState): CtState {
     const accept = p.cash - cost >= reserve || (state.pending.type === 'buy' && p.cash >= cost && state.round <= 4);
     return resolveDecision(state, accept);
   }
+  if (state.phase === 'auction' && state.auction && state.players[state.auction.turn]?.ai) {
+    const a = state.auction;
+    const bid = Math.min(state.players[a.turn].cash, a.highest + 20);
+    const should = bid > a.highest && state.players[a.turn].cash - bid >= 80;
+    return bidAuction(state, should ? bid : 0);
+  }
+  if (state.phase === 'trade' && state.trade && state.players[state.trade.to]?.ai) {
+    return resolveTrade(state, state.trade.cash <= 80);
+  }
   return state;
 }
 
@@ -618,12 +667,100 @@ export function getCityTycoonHint(state: CtState): string {
   return '继续推进回合，扩大地产覆盖面。';
 }
 
+export function mortgageProperty(state: CtState, tileIndex: number): CtState {
+  if (state.winner !== null) return state;
+  const p = state.players[state.turn];
+  if (!p || state.phase === 'over') return state;
+  const prop = state.properties[tileIndex];
+  const tile = CT_TILES[tileIndex];
+  if (!prop || prop.owner !== state.turn || prop.mortgaged || (prop.houses ?? 0) > 0) return state;
+  if (!isPurchasable(tile)) return state;
+  const loan = Math.floor((tile.price ?? 0) / 2);
+  const players = state.players.map((pl, i) => (i === state.turn ? { ...pl, cash: pl.cash + loan } : pl));
+  const properties = { ...state.properties, [tileIndex]: { ...prop, mortgaged: true } };
+  return { ...state, players, properties, log: pushLog(state.log, p.name + ' 抵押「' + tile.name + '」获得 ¥' + loan + '。') };
+}
+
+export function unmortgageProperty(state: CtState, tileIndex: number): CtState {
+  if (state.winner !== null) return state;
+  const p = state.players[state.turn];
+  if (!p || state.phase === 'over') return state;
+  const prop = state.properties[tileIndex];
+  const tile = CT_TILES[tileIndex];
+  if (!prop || prop.owner !== state.turn || !prop.mortgaged) return state;
+  const cost = Math.ceil(((tile.price ?? 0) / 2) * 1.1);
+  if (p.cash < cost) return state;
+  const players = state.players.map((pl, i) => (i === state.turn ? { ...pl, cash: pl.cash - cost } : pl));
+  const properties = { ...state.properties, [tileIndex]: { ...prop, mortgaged: false } };
+  return { ...state, players, properties, log: pushLog(state.log, p.name + ' 花费 ¥' + cost + ' 赎回「' + tile.name + '」。') };
+}
+
+export function bidAuction(state: CtState, amount: number): CtState {
+  if (state.phase !== 'auction' || !state.auction || state.winner !== null) return state;
+  const a = state.auction;
+  const bidder = state.players[a.turn];
+  if (!bidder || bidder.bankrupt) return state;
+  const bids = { ...a.bids };
+  let highest = a.highest;
+  let highestBidder = a.highestBidder;
+  if (amount <= 0) bids[a.turn] = 0;
+  else {
+    const bid = Math.floor(amount);
+    if (bid <= highest || bid > bidder.cash) return state;
+    bids[a.turn] = bid; highest = bid; highestBidder = a.turn;
+  }
+  const order = state.players.map((_, i) => i).filter((i) => !state.players[i].bankrupt);
+  const idx = order.indexOf(a.turn);
+  const nextTurn = order[(idx + 1) % order.length];
+  const allActed = order.every((i) => bids[i] !== -1);
+  const onlyHighestLeft = highestBidder !== null && order.every((i) => i === highestBidder || bids[i] === 0);
+  if (allActed && (highestBidder === null || onlyHighestLeft)) {
+    const tile = CT_TILES[a.tileIndex];
+    if (highestBidder === null || highest <= 0) {
+      return advanceTurn({ ...state, phase: 'roll', auction: null, log: pushLog(state.log, '「' + tile.name + '」流拍，暂无买家。') });
+    }
+    const players = state.players.map((pl, i) => (i === highestBidder ? { ...pl, cash: pl.cash - highest } : pl));
+    const properties = { ...state.properties, [a.tileIndex]: { owner: highestBidder, houses: 0, mortgaged: false } };
+    return advanceTurn({ ...state, phase: 'roll', auction: null, players, properties, log: pushLog(state.log, players[highestBidder].name + ' 以 ¥' + highest + ' 竞得「' + tile.name + '」。') });
+  }
+  return { ...state, auction: { ...a, bids, turn: nextTurn, highest, highestBidder } };
+}
+
+export function proposeTrade(state: CtState, offer: CtTradeOffer): CtState {
+  if (state.winner !== null || state.phase === 'over' || state.phase === 'auction') return state;
+  if (offer.from !== state.turn) return state;
+  if (offer.to < 0 || offer.to >= state.players.length || offer.to === offer.from) return state;
+  if (state.players[offer.to]?.bankrupt || state.players[offer.from]?.bankrupt) return state;
+  return {
+    ...state,
+    phase: 'trade',
+    trade: { from: offer.from, to: offer.to, cash: Math.max(0, Math.floor(offer.cash)), giveTiles: [...offer.giveTiles], wantTiles: [...offer.wantTiles] },
+    log: pushLog(state.log, state.players[offer.from].name + ' 向 ' + state.players[offer.to].name + ' 发起交易。'),
+  };
+}
+
+export function resolveTrade(state: CtState, accept: boolean): CtState {
+  if (state.phase !== 'trade' || !state.trade) return state;
+  const offer = state.trade;
+  if (!accept) {
+    return { ...state, phase: state.players[state.turn].jailTurns > 0 ? 'jail' : 'roll', trade: null, log: pushLog(state.log, state.players[offer.to].name + ' 拒绝了交易。') };
+  }
+  const from = state.players[offer.from];
+  if (from.cash < offer.cash) return { ...state, phase: 'roll', trade: null };
+  for (const t of offer.giveTiles) { if (state.properties[t]?.owner !== offer.from || (state.properties[t]?.houses ?? 0) > 0) return state; }
+  for (const t of offer.wantTiles) { if (state.properties[t]?.owner !== offer.to || (state.properties[t]?.houses ?? 0) > 0) return state; }
+  const players = state.players.map((pl, i) => i === offer.from ? { ...pl, cash: pl.cash - offer.cash } : i === offer.to ? { ...pl, cash: pl.cash + offer.cash } : pl);
+  const properties = { ...state.properties };
+  for (const t of offer.giveTiles) properties[t] = { ...properties[t], owner: offer.to };
+  for (const t of offer.wantTiles) properties[t] = { ...properties[t], owner: offer.from };
+  return { ...state, players, properties, phase: players[state.turn].jailTurns > 0 ? 'jail' : 'roll', trade: null, log: pushLog(state.log, '交易达成：' + from.name + ' 支付 ¥' + offer.cash + ' 并交换地产。') };
+}
 export function validateCityTycoonSave(data: unknown): CtState | null {
   if (!isObj(data)) return null;
   if (!oneOf(data.mode, ['ai', 'pass'] as const)) return null;
   if (!isInt(data.targetWealth, 0, 100000)) return null;
   if (!isInt(data.round, 1, 100000)) return null;
-  if (!oneOf(data.phase, ['jail', 'roll', 'decide', 'over'] as const)) return null;
+  if (!oneOf(data.phase, ['jail', 'roll', 'decide', 'auction', 'trade', 'over'] as const)) return null;
   if (!isStr(data.winReason, 300)) return null;
   if (!isStrArr(data.log, 60)) return null;
   if (!isInt(data.rng, 0, 0xffffffff)) return null;
@@ -659,7 +796,12 @@ export function validateCityTycoonSave(data: unknown): CtState | null {
     if (!isObj(entry)) return null;
     if (entry.owner !== null && !isInt(entry.owner, 0, players.length - 1)) return null;
     if (!isInt(entry.houses, 0, 3)) return null;
-    properties[t.index] = { owner: entry.owner as number | null, houses: entry.houses as number };
+    if (entry.mortgaged != null && typeof entry.mortgaged !== 'boolean') return null;
+    properties[t.index] = {
+      owner: entry.owner as number | null,
+      houses: entry.houses as number,
+      ...(entry.mortgaged === true ? { mortgaged: true } : {}),
+    };
   }
 
   let pending: CtPendingDecision | null = null;
@@ -687,6 +829,8 @@ export function validateCityTycoonSave(data: unknown): CtState | null {
     phase: data.phase,
     lastDice: data.lastDice as [number, number] | null,
     pending,
+    auction: null,
+    trade: null,
     winner: data.winner as number | null,
     winReason: data.winReason,
     log: data.log as string[],

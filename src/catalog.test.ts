@@ -78,7 +78,7 @@ const expected: Record<GameCategoryId, string[]> = {
     'pin-bowl',
     'mini-sports',
   ],
-  online: ['tetris-vs', 'gomoku-vs'],
+  online: ['tetris-vs', 'gomoku-vs', 'turn-table'],
   party: ['party-score', 'party-prompt', 'word-spy', 'role-pass', 'word-code', 'bluff-play'],
 };
 
@@ -108,12 +108,12 @@ describe('大厅游戏分类', () => {
     ]);
   });
 
-  it('100 款正式游戏与 TinyLang 加映都不丢失', () => {
-    expect(games).toHaveLength(100);
+  it('101 款正式游戏与 TinyLang 加映都不丢失', () => {
+    expect(games).toHaveLength(101);
     expect(bonus.map((g) => g.slug)).toEqual(['tinylang']);
     expect(bonus.every((g) => g.bonus === true && g.category === undefined)).toBe(true);
-    expect(allEntries).toHaveLength(101);
-    expect(new Set(allEntries.map((g) => g.slug)).size).toBe(101);
+    expect(allEntries).toHaveLength(102);
+    expect(new Set(allEntries.map((g) => g.slug)).size).toBe(102);
   });
 
   it('每一款正式游戏（含联机两款，不含 TinyLang）恰好一个主分类', () => {
@@ -124,15 +124,15 @@ describe('大厅游戏分类', () => {
     const assigned = games.map((g) => g.slug).sort();
     const fromCategories = GAME_CATEGORIES.flatMap((c) => gamesInCategory(c.id).map((g) => g.slug)).sort();
     expect(fromCategories).toEqual(assigned);
-    expect(assigned).toHaveLength(100);
+    expect(assigned).toHaveLength(101);
   });
 
-  it('关键分类的 slug 集合与预期一致，联机两款不出现在街机或棋牌', () => {
+  it('关键分类的 slug 集合与预期一致，联机专区不出现在街机或棋牌', () => {
     for (const [id, slugs] of Object.entries(expected) as Array<[GameCategoryId, string[]]>) {
       expect(gamesInCategory(id).map((g) => g.slug).sort(), id).toEqual([...slugs].sort());
     }
     expect(gamesInCategory('arcade').some((g) => g.slug === 'tetris-vs')).toBe(false);
     expect(gamesInCategory('board').some((g) => g.slug === 'gomoku-vs' || g.slug === 'tetris-vs')).toBe(false);
-    expect(gamesInCategory('online').map((g) => g.slug).sort()).toEqual(['gomoku-vs', 'tetris-vs']);
+    expect(gamesInCategory('online').map((g) => g.slug).sort()).toEqual(['gomoku-vs', 'tetris-vs', 'turn-table']);
   });
 });

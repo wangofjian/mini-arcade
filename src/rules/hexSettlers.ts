@@ -5,7 +5,9 @@ import { isArr, isBool, isInt, isObj, isStr, isStrArr, oneOf } from './matchSave
 export type HsMode = 'ai' | 'pass';
 export type HsResource = 'wood' | 'brick' | 'wool' | 'wheat' | 'ore';
 export type HsTerrain = HsResource | 'desert';
-export type HsPhase = 'setup_settlement' | 'setup_road' | 'roll' | 'robber' | 'action' | 'over';
+export type HsPhase = 'setup_settlement' | 'setup_road' | 'roll' | 'robber' | 'action' | 'trade' | 'over';
+export type HsDevKind = 'knight' | 'vp' | 'plenty' | 'monopoly' | 'roads';
+export type HsPort = { ratio: 2 | 3; resource: HsResource | 'any' };
 
 export const HS_RESOURCES: readonly HsResource[] = ['wood', 'brick', 'wool', 'wheat', 'ore'];
 
@@ -29,6 +31,7 @@ export const HS_COSTS = {
   road: { wood: 1, brick: 1, wool: 0, wheat: 0, ore: 0 } as HsResMap,
   settlement: { wood: 1, brick: 1, wool: 1, wheat: 1, ore: 0 } as HsResMap,
   city: { wood: 0, brick: 0, wool: 0, wheat: 2, ore: 3 } as HsResMap,
+  devcard: { wood: 0, brick: 0, wool: 1, wheat: 1, ore: 1 } as HsResMap,
 };
 
 export type HsHex = {
@@ -50,6 +53,7 @@ export type HsVertex = {
   adjVertices: number[];
   adjEdges: number[];
   adjHexes: number[];
+  port?: HsPort;
 };
 
 export type HsEdge = {
@@ -69,6 +73,9 @@ export type HsPlayer = {
   ai: boolean;
   color: string;
   resources: HsResMap;
+  devCards: HsDevKind[];
+  knightsPlayed: number;
+  vpCards: number;
 };
 
 export type HsState = {
@@ -81,6 +88,9 @@ export type HsState = {
   roads: Record<number, number>; // edgeId -> playerId
   longestRoadHolder: number | null;
   longestRoadLen: number;
+  largestArmyHolder: number | null;
+  devDeck: HsDevKind[];
+  trade: { from: number; to: number; give: Partial<HsResMap>; want: Partial<HsResMap> } | null;
   setupOrder: number[];
   setupIndex: number;
   lastSetupVertex: number | null;
@@ -178,7 +188,32 @@ function buildTopology(): StaticTopology {
   return { vertices, edges, hexBase };
 }
 
-export const HS_TOPOLOGY = buildTopology();
+export const HS_TOPOLOGY = assignPorts(buildTopology());
+
+function assignPorts(topo: ReturnType<typeof buildTopology>) {
+  // Mark a few coastal vertices as ports by lowest adjacency count
+  const coastal = [...topo.vertices].sort((a, b) => a.adjHexes.length - b.adjHexes.length || a.id - b.id);
+  const picks = coastal.slice(0, 6);
+  const ports: HsPort[] = [
+    { ratio: 3, resource: 'any' },
+    { ratio: 2, resource: 'wood' },
+    { ratio: 2, resource: 'brick' },
+    { ratio: 3, resource: 'any' },
+    { ratio: 2, resource: 'wheat' },
+    { ratio: 2, resource: 'ore' },
+  ];
+  picks.forEach((v, i) => { topo.vertices[v.id] = { ...topo.vertices[v.id], port: ports[i] }; });
+  return topo;
+}
+
+function buildDevDeck(seed: number): HsDevKind[] {
+  const cards: HsDevKind[] = [];
+  for (let i = 0; i < 5; i++) cards.push('knight');
+  for (let i = 0; i < 2; i++) cards.push('vp');
+  cards.push('plenty', 'monopoly', 'roads');
+  const [shuffled] = shuffle(cards, seed);
+  return shuffled;
+}
 
 export function emptyRes(): HsResMap {
   return { wood: 0, brick: 0, wool: 0, wheat: 0, ore: 0 };
@@ -247,6 +282,9 @@ export function createHexSettlers(mode: HsMode = 'ai', playerCount = 3, seed = 2
       ai: isAi,
       color: HS_PLAYER_COLORS[i],
       resources: emptyRes(),
+      devCards: [],
+      knightsPlayed: 0,
+      vpCards: 0,
     });
   }
 
@@ -265,6 +303,9 @@ export function createHexSettlers(mode: HsMode = 'ai', playerCount = 3, seed = 2
     roads: {},
     longestRoadHolder: null,
     longestRoadLen: 0,
+    largestArmyHolder: null,
+    devDeck: buildDevDeck(rng),
+    trade: null,
     setupOrder,
     setupIndex: 0,
     lastSetupVertex: null,
@@ -322,6 +363,8 @@ export function playerVP(state: HsState, playerId: number): number {
     if (b.owner === playerId) vp += b.level;
   }
   if (state.longestRoadHolder === playerId) vp += 2;
+  if (state.largestArmyHolder === playerId) vp += 2;
+  vp += state.players[playerId]?.vpCards ?? 0;
   return vp;
 }
 
@@ -640,18 +683,30 @@ export function upgradeCity(state: HsState, vertexId: number): HsState {
   });
 }
 
+export function bankTradeRate(state: HsState, playerId: number, give: HsResource): number {
+  let best = 4;
+  for (const [vid, b] of Object.entries(state.buildings)) {
+    if (b.owner !== playerId) continue;
+    const port = HS_TOPOLOGY.vertices[Number(vid)]?.port;
+    if (!port) continue;
+    if (port.resource === 'any') best = Math.min(best, port.ratio);
+    else if (port.resource === give) best = Math.min(best, port.ratio);
+  }
+  return best;
+}
+
 export function bankTrade(state: HsState, give: HsResource, receive: HsResource): HsState {
   if (state.phase !== 'action' || state.winner !== null || give === receive) return state;
   const pid = state.turn;
   const p = state.players[pid];
-  if (p.resources[give] < 4) return state;
-
-  const nextRes = { ...p.resources, [give]: p.resources[give] - 4, [receive]: p.resources[receive] + 1 };
+  const rate = bankTradeRate(state, pid, give);
+  if (p.resources[give] < rate) return state;
+  const nextRes = { ...p.resources, [give]: p.resources[give] - rate, [receive]: p.resources[receive] + 1 };
   const players = state.players.map((pl, i) => (i === pid ? { ...pl, resources: nextRes } : pl));
   return {
     ...state,
     players,
-    log: pushLog(state.log, `${p.name} 向银行 4:1 兑换：4${HS_RES_INFO[give].short} → 1${HS_RES_INFO[receive].short}。`),
+    log: pushLog(state.log, p.name + ' 向银行 ' + rate + ':1 兑换：' + rate + HS_RES_INFO[give].short + ' → 1' + HS_RES_INFO[receive].short + '。'),
   };
 }
 
@@ -798,6 +853,119 @@ function isResMap(x: unknown): x is HsResMap {
   return HS_RESOURCES.every((k) => isInt(x[k], 0, 200));
 }
 
+export function buyDevCard(state: HsState): HsState {
+  if (state.phase !== 'action' || state.winner !== null) return state;
+  if (!state.devDeck.length) return state;
+  const pid = state.turn;
+  const p = state.players[pid];
+  if (!hasResources(p.resources, HS_COSTS.devcard)) return state;
+  const card = state.devDeck[0];
+  const deck = state.devDeck.slice(1);
+  const players = state.players.map((pl, i) => {
+    if (i !== pid) return pl;
+    const resources = spend(pl.resources, HS_COSTS.devcard);
+    if (card === 'vp') return { ...pl, resources, vpCards: pl.vpCards + 1, devCards: pl.devCards };
+    return { ...pl, resources, devCards: [...pl.devCards, card] };
+  });
+  return {
+    ...state,
+    players,
+    devDeck: deck,
+    log: pushLog(state.log, p.name + (card === 'vp' ? ' 买到胜利点卡（隐分+1）。' : ' 购买发展卡：' + cardLabel(card) + '。')),
+  };
+}
+
+function cardLabel(k: HsDevKind): string {
+  if (k === 'knight') return '骑士';
+  if (k === 'vp') return '胜利点';
+  if (k === 'plenty') return '丰收年';
+  if (k === 'monopoly') return '垄断';
+  return '道路建设';
+}
+
+export function playDevCard(state: HsState, kind: HsDevKind, arg?: HsResource): HsState {
+  if (state.phase !== 'action' || state.winner !== null) return state;
+  const pid = state.turn;
+  const p = state.players[pid];
+  const idx = p.devCards.indexOf(kind);
+  if (idx < 0) return state;
+  let players = state.players.map((pl, i) => {
+    if (i !== pid) return pl;
+    const devCards = [...pl.devCards];
+    devCards.splice(idx, 1);
+    return { ...pl, devCards };
+  });
+  let next: HsState = { ...state, players, log: pushLog(state.log, p.name + ' 打出发展卡：' + cardLabel(kind) + '。') };
+  if (kind === 'knight') {
+    players = next.players.map((pl, i) => (i === pid ? { ...pl, knightsPlayed: pl.knightsPlayed + 1 } : pl));
+    next = { ...next, players, phase: 'robber' };
+    // largest army
+    const me = players[pid].knightsPlayed;
+    if (me >= 3 && (next.largestArmyHolder === null || me > (players[next.largestArmyHolder!]?.knightsPlayed ?? 0))) {
+      next = { ...next, largestArmyHolder: pid, log: pushLog(next.log, p.name + ' 获得最大军队。') };
+    }
+    return updateLongestRoadAndWin(next);
+  }
+  if (kind === 'plenty') {
+    // grant wood+wheat lite
+    players = next.players.map((pl, i) => i === pid ? { ...pl, resources: { ...pl.resources, wood: pl.resources.wood + 1, wheat: pl.resources.wheat + 1 } } : pl);
+    return updateLongestRoadAndWin({ ...next, players });
+  }
+  if (kind === 'monopoly' && arg) {
+    let gained = 0;
+    players = next.players.map((pl, i) => {
+      if (i === pid) return pl;
+      const take = pl.resources[arg];
+      gained += take;
+      return { ...pl, resources: { ...pl.resources, [arg]: 0 } };
+    });
+    players = players.map((pl, i) => i === pid ? { ...pl, resources: { ...pl.resources, [arg]: pl.resources[arg] + gained } } : pl);
+    return updateLongestRoadAndWin({ ...next, players, log: pushLog(next.log, p.name + ' 垄断 ' + HS_RES_INFO[arg].short + ' 共 ' + gained + '。') });
+  }
+  if (kind === 'roads') {
+    // refund cost of two roads into hand as free build tokens via wood+brick
+    players = next.players.map((pl, i) => i === pid ? { ...pl, resources: { ...pl.resources, wood: pl.resources.wood + 2, brick: pl.resources.brick + 2 } } : pl);
+    return updateLongestRoadAndWin({ ...next, players, log: pushLog(next.log, p.name + ' 获得修路资源（相当于两条免费路材料）。') });
+  }
+  return next;
+}
+
+export function proposeHexTrade(state: HsState, to: number, give: Partial<HsResMap>, want: Partial<HsResMap>): HsState {
+  if (state.phase !== 'action' || state.winner !== null) return state;
+  const from = state.turn;
+  if (to === from || to < 0 || to >= state.players.length) return state;
+  return {
+    ...state,
+    phase: 'trade',
+    trade: { from, to, give, want },
+    log: pushLog(state.log, state.players[from].name + ' 向 ' + state.players[to].name + ' 发起资源交易。'),
+  };
+}
+
+export function resolveHexTrade(state: HsState, accept: boolean): HsState {
+  if (state.phase !== 'trade' || !state.trade) return state;
+  const offer = state.trade;
+  if (!accept) return { ...state, phase: 'action', trade: null, log: pushLog(state.log, state.players[offer.to].name + ' 拒绝交易。') };
+  const from = state.players[offer.from];
+  const to = state.players[offer.to];
+  for (const k of HS_RESOURCES) {
+    const g = offer.give[k] ?? 0;
+    const w = offer.want[k] ?? 0;
+    if (from.resources[k] < g || to.resources[k] < w) return { ...state, phase: 'action', trade: null };
+  }
+  const players = state.players.map((pl, i) => {
+    if (i !== offer.from && i !== offer.to) return pl;
+    const resources = { ...pl.resources };
+    for (const k of HS_RESOURCES) {
+      const g = offer.give[k] ?? 0;
+      const w = offer.want[k] ?? 0;
+      if (i === offer.from) { resources[k] = resources[k] - g + w; }
+      else { resources[k] = resources[k] - w + g; }
+    }
+    return { ...pl, resources };
+  });
+  return { ...state, players, phase: 'action', trade: null, log: pushLog(state.log, '交易达成。') };
+}
 export function validateHexSettlersSave(data: unknown): HsState | null {
   if (!isObj(data)) return null;
   if (!oneOf(data.mode, ['ai', 'pass'] as const)) return null;
@@ -806,7 +974,7 @@ export function validateHexSettlersSave(data: unknown): HsState | null {
   if (!isInt(data.longestRoadLen, 0, 30)) return null;
   if (!isInt(data.setupIndex, 0, 8)) return null;
   if (!isInt(data.round, 1, 10000)) return null;
-  if (!oneOf(data.phase, ['setup_settlement', 'setup_road', 'roll', 'robber', 'action', 'over'] as const)) return null;
+  if (!oneOf(data.phase, ['setup_settlement', 'setup_road', 'roll', 'robber', 'action', 'trade', 'over'] as const)) return null;
   if (!isStr(data.winReason, 300)) return null;
   if (!isStrArr(data.log, 60)) return null;
   if (!isInt(data.rng, 0, 0xffffffff)) return null;
@@ -822,7 +990,13 @@ export function validateHexSettlersSave(data: unknown): HsState | null {
     );
   }, 4, 2)) return null;
 
-  const players = data.players as HsPlayer[];
+  const players = (data.players as HsPlayer[]).map((pl) => ({
+    ...pl,
+    resources: pl.resources,
+    devCards: Array.isArray((pl as HsPlayer).devCards) ? (pl as HsPlayer).devCards : [],
+    knightsPlayed: typeof (pl as HsPlayer).knightsPlayed === 'number' ? (pl as HsPlayer).knightsPlayed : 0,
+    vpCards: typeof (pl as HsPlayer).vpCards === 'number' ? (pl as HsPlayer).vpCards : 0,
+  }));
   if (!isInt(data.turn, 0, players.length - 1)) return null;
   if (data.winner !== null && !isInt(data.winner, 0, players.length - 1)) return null;
   if (data.longestRoadHolder !== null && !isInt(data.longestRoadHolder, 0, players.length - 1)) return null;
@@ -875,6 +1049,9 @@ export function validateHexSettlersSave(data: unknown): HsState | null {
     roads,
     longestRoadHolder: data.longestRoadHolder as number | null,
     longestRoadLen: data.longestRoadLen,
+    largestArmyHolder: (data as { largestArmyHolder?: number | null }).largestArmyHolder ?? null,
+    devDeck: Array.isArray((data as { devDeck?: unknown }).devDeck) ? ((data as { devDeck: HsDevKind[] }).devDeck) : [],
+    trade: null,
     setupOrder: data.setupOrder as number[],
     setupIndex: data.setupIndex,
     lastSetupVertex: data.lastSetupVertex as number | null,

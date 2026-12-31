@@ -11,9 +11,14 @@ import {
   createCityTycoon,
   getCityTycoonHint,
   playerNetWorth,
+  bidAuction,
+  mortgageProperty,
+  proposeTrade,
   resolveDecision,
   resolveJailChoice,
+  resolveTrade,
   rollAndMove,
+  unmortgageProperty,
   validateCityTycoonSave,
   type CtMode,
   type CtState,
@@ -236,6 +241,30 @@ export default function CityTycoon() {
                   <Button label="休息一轮脱困" onClick={() => { setHint(null); setS((prev) => resolveJailChoice(prev, false)); }} />
                 </div>
               </div>
+            ) : s.phase === 'auction' && s.auction ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ fontSize: 13 }}>
+                  拍卖「{CT_TILES[s.auction.tileIndex].name}」· 当前最高 ¥{s.auction.highest}
+                  {s.auction.highestBidder != null ? '（' + s.players[s.auction.highestBidder].name + '）' : ''}
+                  · 轮到 {s.players[s.auction.turn].name}
+                </div>
+                {!s.players[s.auction.turn].ai ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <Button label={'出价 ¥' + (s.auction.highest + 20)} onClick={() => setS((prev) => bidAuction(prev, prev.auction!.highest + 20))} />
+                    <Button label="弃拍" onClick={() => setS((prev) => bidAuction(prev, 0))} />
+                  </div>
+                ) : <div style={{ fontSize: 12 }}>等待电脑出价…</div>}
+              </div>
+            ) : s.phase === 'trade' && s.trade ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ fontSize: 13 }}>
+                  {s.players[s.trade.from].name} 向 {s.players[s.trade.to].name} 提出：支付 ¥{s.trade.cash}，出让 {s.trade.giveTiles.length} 处，索取 {s.trade.wantTiles.length} 处
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <Button label="同意交易" onClick={() => setS((prev) => resolveTrade(prev, true))} />
+                  <Button label="拒绝" onClick={() => setS((prev) => resolveTrade(prev, false))} />
+                </div>
+              </div>
             ) : s.phase === 'decide' && s.pending && pendingTile ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ fontSize: 13 }}>
@@ -256,6 +285,42 @@ export default function CityTycoon() {
             {hint ? (
               <div style={{ marginTop: 8, padding: '6px 8px', borderRadius: 6, background: '#fefce8', border: '1px solid #fde047', fontSize: 12, color: '#713f12' }}>
                 💡 提示：{hint}
+              </div>
+            ) : null}
+            {s.phase === 'roll' && !me.ai ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                {Object.entries(s.properties)
+                  .filter(([, prop]) => prop.owner === me.id && (prop.houses ?? 0) === 0)
+                  .slice(0, 5)
+                  .map(([idx, prop]) => (
+                    <Button
+                      key={'mg' + idx}
+                      label={(prop.mortgaged ? '赎回 ' : '抵押 ') + CT_TILES[Number(idx)].name}
+                      onClick={() =>
+                        setS((prev) =>
+                          prop.mortgaged
+                            ? unmortgageProperty(prev, Number(idx))
+                            : mortgageProperty(prev, Number(idx)),
+                        )
+                      }
+                    />
+                  ))}
+                {s.mode === 'pass' ? (
+                  <Button
+                    label="向下家提出¥50交易"
+                    onClick={() =>
+                      setS((prev) =>
+                        proposeTrade(prev, {
+                          from: prev.turn,
+                          to: (prev.turn + 1) % prev.players.length,
+                          cash: 50,
+                          giveTiles: [],
+                          wantTiles: [],
+                        }),
+                      )
+                    }
+                  />
+                ) : null}
               </div>
             ) : null}
           </div>

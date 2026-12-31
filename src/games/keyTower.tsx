@@ -72,7 +72,7 @@ export default function KeyTower() {
   return (
     <Page title="钥匙高塔" summary="轻量魔塔：走格子、打怪、捡钥匙、开门上楼。" width="wide" lang="zh-Hans">
       <ImmersiveFrame layout="banded" stageRef={stageRef} focusRef={canvas}
-        intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。五层小塔。算好攻防再硬拼。</p>}
+        intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。八层高塔。算好攻防再硬拼。</p>}
         hudStats={<><span>HP {hud.hp}</span><span>层 {hud.floor}</span></>}
         hudActions={<>
           <Button label="↑" onClick={() => mv(0, -1)} /><Button label="↓" onClick={() => mv(0, 1)} />

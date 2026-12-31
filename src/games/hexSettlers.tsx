@@ -29,6 +29,11 @@ import {
   rollHexDice,
   upgradeCity,
   validateHexSettlersSave,
+  buyDevCard,
+  playDevCard,
+  proposeHexTrade,
+  resolveHexTrade,
+  bankTradeRate,
   type HsMode,
   type HsResource,
   type HsState,
@@ -351,6 +356,10 @@ export default function HexSettlers() {
                     disabled={!canUpgradeCity && tool !== 'city'}
                     onClick={() => setTool((t) => (t === 'city' ? 'none' : 'city'))}
                   />
+                  <Button label="购买发展卡" onClick={() => setS((prev) => buyDevCard(prev))} />
+                  <Button label="打出骑士" onClick={() => setS((prev) => playDevCard(prev, 'knight'))} />
+                  <Button label="打出丰收年" onClick={() => setS((prev) => playDevCard(prev, 'plenty'))} />
+                  <Button label="向下家交易1木换1麦" onClick={() => setS((prev) => proposeHexTrade(prev, (prev.turn + 1) % prev.players.length, { wood: 1 }, { wheat: 1 }))} />
                   <Button
                     label="结束回合"
                     onClick={() => {
@@ -367,7 +376,7 @@ export default function HexSettlers() {
                 ) : null}
                 {/* 银行 4:1 兑换 */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', paddingTop: 6, borderTop: '1px dashed #cbd5e1', fontSize: 12 }}>
-                  <span>银行 4:1：</span>
+                  <span>银行兑换（含港口）：</span>
                   <Select
                     label="付出4份"
                     value={tradeGive}
