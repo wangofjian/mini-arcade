@@ -452,6 +452,13 @@ export const IMMERSIVE_POLICY: Record<string, GameImmersivePolicy> = {
   'sleepwalk-guide': { kind: 'touch', layout: 'banded', notes: '点机关；手机可点「全屏游玩」。' },
   'key-tower': { kind: 'touch', layout: 'banded', notes: '方向按钮走格子；手机可点「全屏游玩」。' },
   'deep-shaft': { kind: 'touch', layout: 'banded', notes: '左右触控走位；手机可点「全屏游玩」。' },
+  zhajinhua: { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：闷牌、看牌、跟注、加注、比牌、弃牌；不强加方向键。' },
+  'pai-gow': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：点选骨牌配头尾两道或一键推荐；不强加方向键。' },
+  'texas-holdem': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：四轮下注与过牌/跟注/加注/全押/弃牌按钮；不强加方向键。' },
+  'five-card-stud': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：一暗四明逐张发牌与下注操作；不强加方向键。' },
+  roulette: { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：选筹码点击单号与外围区押注并转盘开奖；不强加方向键。' },
+  'sic-bo': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：选筹码多注押大小单双点数豹子并摇骰；不强加方向键。' },
+  baccarat: { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：押庄闲和对子、发牌结算与路单查看；不强加方向键。' },
   'high-tower': { kind: 'touch', layout: 'banded', notes: '左右与跳跃触控；手机可点「全屏游玩」。' },
 
 };
@@ -560,5 +567,12 @@ export const GAME_SOURCE_FILES: Record<string, string> = {
   'key-tower': 'src/games/keyTower.tsx',
   'deep-shaft': 'src/games/deepShaft.tsx',
   'high-tower': 'src/games/highTower.tsx',
+  zhajinhua: 'src/games/zhajinhua.tsx',
+  'pai-gow': 'src/games/paiGow.tsx',
+  'texas-holdem': 'src/games/texasHoldem.tsx',
+  'five-card-stud': 'src/games/fiveCardStud.tsx',
+  roulette: 'src/games/roulette.tsx',
+  'sic-bo': 'src/games/sicBo.tsx',
+  baccarat: 'src/games/baccarat.tsx',
 
 };
