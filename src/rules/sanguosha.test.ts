@@ -10,7 +10,13 @@ import {
   loadSgsState,
   maxSlashesPerTurn,
   playSgsCard,
+  canUseEquipAsWushengSlash,
+  getDistanceDetail,
+  getSelectableTargetCards,
+  getTargetInvalidReason,
   resolveGuanxing,
+  resolveSgsCardPick,
+  stepAiSgsAction,
   respondSgsPrompt,
   saveSgsState,
   seatDistance,
@@ -199,6 +205,7 @@ describe('三国杀规则引擎', () => {
 
     // 八卦阵：判定红桃视为出闪
     const b = createSgsMatch('duel', 'caocao', 53);
+    b.players[1].general = SGS_GENERALS.find((g) => g.id === 'liubei')!;
     b.players[0].equip.armor = makeCard(927, 'eightDiagram', 'spade', 2);
     b.players[0].hand = [];
     b.turn = 1;
@@ -230,5 +237,193 @@ describe('三国杀规则引擎', () => {
 
     localStorage.setItem(SGS_STORAGE_KEY, '{corrupt json');
     expect(loadSgsState()).toBeNull();
+  });
+
+  it('距离公式校验：最短环距、最小距离 1、距离不够不能出杀、顺手不受青龙刀攻距影响', () => {
+    const s = createSgsMatch('five', 'caocao', 71);
+    s.turn = 0;
+    s.phase = 'play';
+    // 相邻基础距离 1，装备赤兔(-1)后最小距离仍为 1
+    expect(seatDistance(s, 0, 1)).toBe(1);
+    s.players[0].equip.atkHorse = makeCard(940, 'chitu', 'heart', 5);
+    expect(seatDistance(s, 0, 1)).toBe(1);
+    expect(getDistanceDetail(s, 0, 1)).toMatchObject({ base: 1, final: 1, atkHorseName: '赤兔' });
+
+    // 卸下赤兔：距座位 2 为 2，无武器攻距 1 -> 不能出杀
+    s.players[0].equip.atkHorse = null;
+    s.players[0].equip.weapon = null;
+    const slash = makeCard(941, 'slash', 'spade', 9);
+    s.players[0].hand = [slash];
+    expect(seatDistance(s, 0, 2)).toBe(2);
+    expect(canPlaySgsCard(s, 0, slash, 2)).toBe(false);
+    expect(getTargetInvalidReason(s, 0, slash, 2)).toContain('够不着');
+
+    // 装备青龙偃月刀（攻距 3）后可杀座位 2，但顺手牵羊仍需实际距离 <= 1，不能顺座位 2
+    s.players[0].equip.weapon = makeCard(942, 'blade', 'spade', 5);
+    const snatch = makeCard(943, 'snatch', 'diamond', 3);
+    s.players[0].hand = [slash, snatch];
+    s.players[2].hand = [makeCard(944, 'dodge', 'heart', 2)];
+    expect(canPlaySgsCard(s, 0, slash, 2)).toBe(true);
+    expect(canPlaySgsCard(s, 0, snatch, 2)).toBe(false);
+    expect(getTargetInvalidReason(s, 0, snatch, 2)).toContain('顺手需距 1');
+  });
+
+  it('孙权【制衡】可同时弃置手牌与装备区牌并摸等量牌', () => {
+    const sq = createSgsMatch('duel', 'sunquan', 72);
+    const h1 = makeCard(950, 'slash', 'spade', 7);
+    const eqW = makeCard(951, 'crossbow', 'diamond', 1);
+    const eqH = makeCard(952, 'chitu', 'heart', 5);
+    sq.players[0].hand = [h1];
+    sq.players[0].equip.weapon = eqW;
+    sq.players[0].equip.atkHorse = eqH;
+    const after = useSgsActiveSkill(sq, 0, { cardIds: [950, 951, 952] });
+    expect(after.players[0].skillUsed).toBe(true);
+    expect(after.players[0].equip.weapon).toBeNull();
+    expect(after.players[0].equip.atkHorse).toBeNull();
+    expect(after.players[0].hand.length).toBe(3);
+  });
+
+  it('关羽【武圣】可用装备区红牌出杀，且依赖该装备攻距或连弩次数时禁止打出', () => {
+    const s = createSgsMatch('five', 'guanyu', 73);
+    s.turn = 0;
+    s.phase = 'play';
+    // 1. 装备红桃赤兔：对相邻座位 1（基础距 1）卸下赤兔后仍距 1 <= 攻距 1 -> 允许武圣出杀
+    const chitu = makeCard(955, 'chitu', 'heart', 5);
+    s.players[0].equip.atkHorse = chitu;
+    s.players[1].hand = [];
+    expect(canUseEquipAsWushengSlash(s, s.players[0], 'atkHorse', 1).ok).toBe(true);
+    // 对座位 2（基础距 2）卸下赤兔后距 2 > 攻距 1 -> 禁止！
+    expect(canUseEquipAsWushengSlash(s, s.players[0], 'atkHorse', 2).ok).toBe(false);
+    expect(canPlaySgsCard(s, 0, chitu, 2)).toBe(false);
+
+    const hpBefore = s.players[1].hp;
+    const afterSlash = playSgsCard(s, 0, 955, 1, true);
+    expect(afterSlash.players[0].equip.atkHorse).toBeNull();
+    expect(afterSlash.players[1].hp).toBe(hpBefore - 1);
+
+    // 2. 装备方块诸葛连弩：已出过 1 张杀（slashesUsed=1）时不可把连弩当杀
+    const xbow = makeCard(956, 'crossbow', 'diamond', 1);
+    afterSlash.players[0].equip.weapon = xbow;
+    expect(afterSlash.players[0].slashesUsed).toBe(1);
+    expect(canUseEquipAsWushengSlash(afterSlash, afterSlash.players[0], 'weapon', 1).ok).toBe(false);
+  });
+
+  it('司马懿【反馈】可在受伤后选择获得对方装备牌', () => {
+    const s = createSgsMatch('duel', 'simayi', 74);
+    const armor = makeCard(960, 'eightDiagram', 'spade', 2);
+    s.players[1].equip.armor = armor;
+    s.players[1].hand = [makeCard(961, 'slash', 'club', 5)];
+    applySgsDamage(s, 0, 1, 1);
+    expect(s.phase).toBe('respond');
+    expect(s.pending?.type).toBe('fankui');
+    const picked = resolveSgsCardPick(s, { zone: 'equip', slot: 'armor' });
+    expect(picked.phase).toBe('play');
+    expect(picked.players[1].equip.armor).toBeNull();
+    expect(picked.players[0].hand.some((c) => c.id === 960)).toBe(true);
+  });
+
+  it('华佗【青囊】可用任意黑牌手牌回血且不可用装备牌，回合外【急救】可用装备红牌自救', () => {
+    const ht = createSgsMatch('duel', 'huatuo', 75);
+    ht.players[0].hp = 1;
+    const blackHand = makeCard(965, 'slash', 'spade', 8);
+    const redEquip = makeCard(966, 'chitu', 'heart', 5);
+    ht.players[0].hand = [blackHand];
+    ht.players[0].equip.atkHorse = redEquip;
+
+    // 尝试用装备牌发动青囊 -> 应被拒绝
+    const bad = useSgsActiveSkill(ht, 0, { cardIds: [966], targetId: 0 });
+    expect(bad.players[0].hp).toBe(1);
+    expect(bad.players[0].skillUsed).toBe(false);
+
+    // 用黑色手牌发动青囊 -> 成功回血
+    const ok = useSgsActiveSkill(ht, 0, { cardIds: [965], targetId: 0 });
+    expect(ok.players[0].hp).toBe(2);
+    expect(ok.players[0].skillUsed).toBe(true);
+
+    // 回合外濒死：无手牌，仅装备区有红桃赤兔 -> 触发【急救】自救
+    ok.turn = 1;
+    ok.players[0].hp = 1;
+    ok.players[0].hand = [];
+    applySgsDamage(ok, 0, 1, 1);
+    expect(ok.players[0].alive).toBe(true);
+    expect(ok.players[0].hp).toBe(1);
+    expect(ok.players[0].equip.atkHorse).toBeNull();
+  });
+
+  it('【过河拆桥】与【顺手牵羊】可精确选择拆/顺目标装备区或判定区延时锦囊', () => {
+    const s = createSgsMatch('duel', 'caocao', 76);
+    const dism = makeCard(970, 'dismantle', 'spade', 3);
+    const snatch = makeCard(971, 'snatch', 'diamond', 3);
+    const targetArmor = makeCard(972, 'eightDiagram', 'spade', 2);
+    const targetJudge = makeCard(973, 'indulgence', 'heart', 6);
+    s.players[0].hand = [dism, snatch];
+    s.players[1].hand = [makeCard(974, 'slash', 'club', 6)];
+    s.players[1].equip.armor = targetArmor;
+    s.players[1].judges = [targetJudge];
+
+    expect(getSelectableTargetCards(s.players[1], true).length).toBe(3);
+
+    // 过河拆桥精准拆判定区乐不思蜀
+    const afterDism = playSgsCard(s, 0, 970, 1);
+    expect(afterDism.phase).toBe('respond');
+    expect(afterDism.pending?.type).toBe('pickTargetCard');
+    const pickedJudge = resolveSgsCardPick(afterDism, { zone: 'judge', cardId: 973 });
+    expect(pickedJudge.phase).toBe('play');
+    expect(pickedJudge.players[1].judges).toHaveLength(0);
+    expect(pickedJudge.discard.some((c) => c.id === 973)).toBe(true);
+
+    // 顺手牵羊精准顺走装备区八卦阵
+    const afterSnatch = playSgsCard(pickedJudge, 0, 971, 1);
+    expect(afterSnatch.phase).toBe('respond');
+    expect(afterSnatch.pending?.type).toBe('pickTargetCard');
+    const pickedEquip = resolveSgsCardPick(afterSnatch, { zone: 'equip', slot: 'armor' });
+    expect(pickedEquip.phase).toBe('play');
+    expect(pickedEquip.players[1].equip.armor).toBeNull();
+    expect(pickedEquip.players[0].hand.some((c) => c.id === 972)).toBe(true);
+  });
+
+  it('八人身份局初始化、8 人环距离、胜负判定与 3v3 阵营战、分步 AI 推进', () => {
+    // 8 人身份局
+    const eight = createSgsMatch('eight', 'caocao', 81);
+    expect(eight.players).toHaveLength(8);
+    expect(new Set(eight.players.map((p) => p.general.id)).size).toBe(8);
+    expect(eight.players.filter((p) => p.role === 'lord')).toHaveLength(1);
+    expect(eight.players.filter((p) => p.role === 'loyalist')).toHaveLength(2);
+    expect(eight.players.filter((p) => p.role === 'rebel')).toHaveLength(4);
+    expect(eight.players.filter((p) => p.role === 'renegade')).toHaveLength(1);
+    const eightLord = eight.players.find((p) => p.role === 'lord')!;
+    expect(eightLord.maxHp).toBe(eightLord.general.maxHp + 1);
+    // 8 人环：座位 0 到座位 4 基础距离为 4，到座位 6 为 2
+    expect(seatDistance(eight, 0, 4)).toBe(4);
+    expect(seatDistance(eight, 0, 6)).toBe(2);
+
+    // 3v3 阵营战
+    const t3 = createSgsMatch('3v3', 'liubei', 82);
+    expect(t3.players).toHaveLength(6);
+    expect(t3.players.filter((p) => p.team === 'red')).toHaveLength(3);
+    expect(t3.players.filter((p) => p.team === 'blue')).toHaveLength(3);
+    const blueBoss = t3.players.find((p) => p.team === 'blue' && p.role === 'lord')!;
+    expect(blueBoss.maxHp).toBe(blueBoss.general.maxHp + 1);
+    for (const p of t3.players) p.hand = [];
+    blueBoss.hp = 1;
+    applySgsDamage(t3, blueBoss.id, 1, 0);
+    expect(t3.phase).toBe('over');
+    expect(t3.winnerText).toContain('红方');
+
+    // 分步 AI 推进：每次 stepAiSgsAction 只执行 1 步，不瞬间结束整个回合
+    const stepMatch = createSgsMatch('duel', 'caocao', 83);
+    stepMatch.turn = 1;
+    stepMatch.phase = 'play';
+    stepMatch.aiStepsThisTurn = 0;
+    stepMatch.players[1].hand = [
+      makeCard(980, 'blade', 'spade', 5),
+      makeCard(981, 'eightDiagram', 'spade', 2),
+    ];
+    const afterOne = stepAiSgsAction(stepMatch);
+    expect(afterOne.turn).toBe(1);
+    expect(afterOne.players[1].equip.weapon?.id).toBe(980);
+    expect(afterOne.players[1].equip.armor).toBeNull();
+    const afterTwo = stepAiSgsAction(afterOne);
+    expect(afterTwo.players[1].equip.armor?.id).toBe(981);
   });
 });
