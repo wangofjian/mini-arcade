@@ -17,8 +17,11 @@ import {
   resolveGuanxing,
   resolveSgsCardPick,
   resolveSgsWuguPick,
+  discardSgsCard,
   stepAiSgsAction,
+  stepAiSgsTurn,
   respondSgsPrompt,
+  type SgsState,
   saveSgsState,
   seatDistance,
   useSgsActiveSkill,
@@ -575,4 +578,185 @@ describe('三国杀选牌交互：五谷丰登 / 拆顺手牌索引 / 反馈', (
     expect(picked.players[0].hand.some((c) => c.id === 3703)).toBe(true);
     expect(picked.players[1].hand.map((c) => c.id)).toEqual([3701, 3702]);
   });
+  it('复现修复：8人局电脑郭嘉打【南蛮入侵】玩家孙权承受1点伤害后必须回到 play 且可继续推进', () => {
+    const s = createSgsMatch('eight', 'sunquan', 108);
+    // 安排 3 号位电脑为郭嘉并轮到他出牌
+    const guojia = SGS_GENERALS.find((g) => g.id === 'guojia')!;
+    s.players[3].general = guojia;
+    s.players[3].name = '郭嘉';
+    s.turn = 3;
+    s.phase = 'play';
+    s.pending = null;
+    s.players[0].hp = 4;
+    s.players[0].hand = [makeCard(4001, 'blade', 'spade', 5), makeCard(4002, 'peach', 'heart', 6)];
+    s.players[3].hand = [makeCard(4003, 'barbarians', 'spade', 7)];
+    // 其他电脑手牌清空以便观察剩余 AOE 队列继续结算
+    for (const p of s.players) {
+      if (p.id !== 0 && p.id !== 3) p.hand = [];
+    }
+
+    const afterPlay = playSgsCard(s, 3, 4003);
+    expect(afterPlay.phase).toBe('respond');
+    expect(afterPlay.pending?.type).toBe('aoeSlash');
+
+    // 玩家选择承受 1 点伤害（不打出杀）
+    const afterSkip = respondSgsPrompt(afterPlay, 'skip');
+    expect(afterSkip.players[0].hp).toBe(3);
+    expect(afterSkip.pending).toBeNull();
+    expect(afterSkip.phase).toBe('play');
+    expect(afterSkip.turn).toBe(3);
+
+    // 电脑郭嘉能够继续推进并结束本回合，绝不卡死
+    const afterAi = stepAiSgsAction(afterSkip);
+    expect(afterAi.phase === 'respond' && afterAi.pending === null).toBe(false);
+    expect(afterAi.turn !== 3 || afterAi.phase === 'over').toBe(true);
+  });
+
+  it('【万箭齐发】承受伤害与【决斗】玩家出杀击伤电脑后均不卡在 respond', () => {
+    const s = createSgsMatch('five', 'sunquan', 202);
+    s.turn = 1;
+    s.phase = 'play';
+    s.pending = null;
+    s.players[0].hand = [makeCard(4101, 'slash')];
+    s.players[1].hand = [makeCard(4102, 'arrows', 'heart', 1)];
+    const afterArchery = playSgsCard(s, 1, 4102);
+    expect(afterArchery.pending?.type).toBe('aoeDodge');
+    const afterSkipArchery = respondSgsPrompt(afterArchery, 'skip');
+    expect(afterSkipArchery.pending).toBeNull();
+    expect(afterSkipArchery.phase).toBe('play');
+
+    // 决斗：电脑发动决斗，玩家有杀、电脑无杀
+    const s2 = createSgsMatch('duel', 'sunquan', 203);
+    s2.turn = 1;
+    s2.phase = 'play';
+    s2.pending = null;
+    s2.players[0].hand = [makeCard(4201, 'slash')];
+    s2.players[1].hand = [makeCard(4202, 'duel', 'spade', 1)];
+    const afterDuel = playSgsCard(s2, 1, 4202, 0);
+    expect(afterDuel.pending?.type).toBe('duel');
+    const afterPlaySlash = respondSgsPrompt(afterDuel, 'play', 4201);
+    expect(afterPlaySlash.pending).toBeNull();
+    expect(afterPlaySlash.phase).toBe('play');
+    expect(afterPlaySlash.players[1].hp).toBe(s2.players[1].hp - 1);
+  });
+
+  it('司马懿在【南蛮入侵】承受伤害触发【反馈】选牌后，继续完成剩余 AOE 队列并回到 play', () => {
+    const s = createSgsMatch('five', 'simayi', 250);
+    s.turn = 1;
+    s.phase = 'play';
+    s.pending = null;
+    s.players[0].hand = [makeCard(4251, 'peach')];
+    s.players[1].hand = [makeCard(4252, 'barbarians', 'spade', 7), makeCard(4253, 'slash'), makeCard(4254, 'dodge')];
+    for (const p of s.players) {
+      if (p.id !== 0 && p.id !== 1) p.hand = [];
+    }
+    const afterAoe = playSgsCard(s, 1, 4252);
+    expect(afterAoe.pending?.type).toBe('aoeSlash');
+    const afterDamage = respondSgsPrompt(afterAoe, 'skip');
+    expect(afterDamage.phase).toBe('respond');
+    expect(afterDamage.pending?.type).toBe('fankui');
+    const afterFankui = resolveSgsCardPick(afterDamage, { zone: 'hand', index: 0 });
+    expect(afterFankui.pending).toBeNull();
+    expect(afterFankui.phase).toBe('play');
+    expect(afterFankui.turn).toBe(1);
+  });
+
+  it('判定阶段【闪电】劈死当前回合者但游戏未结束时，自动切到下一名存活角色', () => {
+    const s = createSgsMatch('five', 'caocao', 301);
+    s.turn = 0;
+    s.phase = 'play';
+    s.players[0].hand = [];
+    // 让 1 号位（非主公且不是唯一反贼，避免劈死即结束）只有 1 血且头顶闪电
+    const target = s.players[1];
+    target.role = 'rebel';
+    s.players[2].role = 'rebel';
+    s.players[3].role = 'loyalist';
+    s.players[4].role = 'lord';
+    target.hp = 1;
+    target.hand = [];
+    target.judges = [makeCard(4301, 'lightning', 'spade', 1)];
+    // 牌堆顶放黑桃 5 必定触发闪电
+    s.deck.push(makeCard(4302, 'slash', 'spade', 5));
+
+    const next = endSgsPlayPhase(s);
+    expect(next.players[1].alive).toBe(false);
+    expect(next.phase).not.toBe('over');
+    expect(next.turn).not.toBe(1);
+    expect(next.players[next.turn].alive).toBe(true);
+  });
+
+  it('loadSgsState 能自动修复卡在 phase=respond 且 pending=null 的旧存档', () => {
+    const broken = createSgsMatch('eight', 'sunquan', 404);
+    broken.turn = 3;
+    broken.phase = 'respond';
+    broken.pending = null;
+    saveSgsState(broken);
+
+    const healed = loadSgsState();
+    expect(healed).not.toBeNull();
+    expect(healed?.phase).toBe('play');
+    expect(healed?.pending).toBeNull();
+    expect(healed?.players[healed!.turn].alive).toBe(true);
+  });
+
+  it('多局随机自动对局压力测试（8人/5人/3v3/1v1）：全程严格满足状态机不变量且不卡死', () => {
+    const assertInvariant = (st: SgsState) => {
+      if (st.phase === 'over') {
+        expect(st.pending).toBeNull();
+        return;
+      }
+      if (st.phase === 'respond') {
+        expect(st.pending).not.toBeNull();
+      } else {
+        expect(st.pending).toBeNull();
+        expect(st.players[st.turn]?.alive).toBe(true);
+      }
+    };
+
+    const modes = ['eight', 'five', '3v3', 'duel'] as const;
+    for (let i = 0; i < 36; i++) {
+      const mode = modes[i % modes.length];
+      const gen = SGS_GENERALS[i % SGS_GENERALS.length].id;
+      let st = createSgsMatch(mode, gen, 1000 + i * 17);
+      assertInvariant(st);
+
+      for (let step = 0; step < 180 && st.phase !== 'over'; step++) {
+        if (st.phase === 'respond' && st.pending) {
+          const p = st.pending;
+          if (p.type === 'wugu') {
+            st = resolveSgsWuguPick(st, p.pool[0].id);
+          } else if (p.type === 'guanxing') {
+            st = resolveGuanxing(st, [p.cards[0].id]);
+          } else if (p.type === 'pickTargetCard') {
+            const opts = getSelectableTargetCards(st.players[p.targetId], true);
+            st = resolveSgsCardPick(st, opts.length > 0 ? opts[0].pick : 'skip');
+          } else if (p.type === 'fankui') {
+            const opts = getSelectableTargetCards(st.players[p.sourceId], false);
+            st = resolveSgsCardPick(st, opts.length > 0 ? opts[0].pick : 'skip');
+          } else {
+            // 交替模拟玩家「承受伤害/放弃」和「出牌响应」，确保覆盖 AOE 承受伤害分支
+            st = respondSgsPrompt(st, step % 2 === 0 ? 'skip' : 'play');
+          }
+        } else if (st.phase === 'discard') {
+          const human = st.players[st.turn];
+          st = discardSgsCard(st, human.hand[0].id);
+        } else if (st.phase === 'play') {
+          const cur = st.players[st.turn];
+          if (cur.isHuman) {
+            const playable = cur.hand.find((c) => canPlaySgsCard(st, cur.id, c));
+            if (playable && step % 3 !== 0) {
+              const tgt = st.players.find((t) => t.alive && t.id !== cur.id && canPlaySgsCard(st, cur.id, playable, t.id));
+              st = playSgsCard(st, cur.id, playable.id, tgt?.id);
+            } else {
+              st = endSgsPlayPhase(st);
+            }
+          } else {
+            st = step % 2 === 0 ? stepAiSgsAction(st) : stepAiSgsTurn(st);
+          }
+        }
+        assertInvariant(st);
+      }
+    }
+  });
 });
+

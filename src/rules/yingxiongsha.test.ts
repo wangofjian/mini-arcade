@@ -3,7 +3,9 @@ import {
   YXS_HEROES,
   YXS_STORAGE_KEY,
   applyYxsDamage,
+  canPlayYxsCard,
   createYxsMatch,
+  discardYxsCard,
   endYxsPlayPhase,
   loadYxsState,
   playYxsCard,
@@ -11,12 +13,14 @@ import {
   resolveYxsWuguPick,
   respondYxsPrompt,
   saveYxsState,
+  stepAiYxsTurn,
   useYxsActiveSkill,
   yxsAttackRange,
   yxsHandLimit,
   yxsMaxSlashes,
   yxsSeatDistance,
   type YxsCard,
+  type YxsState,
 } from './yingxiongsha';
 
 function makeCard(id: number, kind: YxsCard['kind'], suit: YxsCard['suit'] = 'spade', rank: YxsCard['rank'] = 7): YxsCard {
@@ -324,4 +328,111 @@ describe('英雄杀选牌交互：五谷丰登 / 釜底抽薪 / 探囊取物 / �
     expect(picked.players[1].hand).toHaveLength(1);
     expect(picked.players[0].skillUsed).toBe(true);
   });
+  it('【三板斧】选择弃对方牌且目标有多张牌时必须处于 phase=respond 且可选牌结算', () => {
+    const s = setup('chengyaojin');
+    s.players[0].hand = [makeCard(4701, 'slash', 'spade', 7)];
+    s.players[1].hand = [makeCard(4711, 'slash'), makeCard(4712, 'medicine')];
+    const afterSlash = playYxsCard(s, 0, 4701, 1);
+    expect(afterSlash.phase).toBe('respond');
+    expect(afterSlash.pending?.type).toBe('sanbanfu');
+
+    const afterDropChoice = respondYxsPrompt(afterSlash, 'dropCard');
+    expect(afterDropChoice.phase).toBe('respond');
+    expect(afterDropChoice.pending?.type).toBe('pickTargetCard');
+
+    const picked = resolveYxsCardPick(afterDropChoice, { zone: 'hand', index: 0 });
+    expect(picked.phase).toBe('play');
+    expect(picked.pending).toBeNull();
+    expect(picked.players[1].hand).toHaveLength(1);
+  });
+
+  it('【烽火狼烟】/【万箭齐发】承受伤害、决斗及 loadYxsState 旧存档自愈不卡死', () => {
+    const s = setup();
+    s.turn = 1;
+    s.phase = 'play';
+    s.pending = null;
+    s.players[0].hand = [makeCard(4801, 'medicine')];
+    s.players[1].hand = [makeCard(4802, 'beacon', 'spade', 7)];
+    const afterBeacon = playYxsCard(s, 1, 4802);
+    expect(afterBeacon.pending?.type).toBe('aoeSlash');
+    const afterSkip = respondYxsPrompt(afterBeacon, 'skip');
+    expect(afterSkip.pending).toBeNull();
+    expect(afterSkip.phase).toBe('play');
+
+    // 旧存档自愈
+    const broken = createYxsMatch('five', 'yingzheng', 505);
+    broken.turn = 2;
+    broken.phase = 'respond';
+    broken.pending = null;
+    saveYxsState(broken);
+    const healed = loadYxsState();
+    expect(healed?.phase).toBe('play');
+    expect(healed?.pending).toBeNull();
+  });
+
+  it('多局随机自动对局压力测试（5人身份/3v3）：全程满足状态机不变量且不卡死', () => {
+    const assertInvariant = (st: YxsState) => {
+      if (st.phase === 'over') {
+        expect(st.pending).toBeNull();
+        return;
+      }
+      if (st.phase === 'respond') {
+        expect(st.pending).not.toBeNull();
+      } else {
+        expect(st.pending).toBeNull();
+        expect(st.players[st.turn]?.alive).toBe(true);
+      }
+    };
+
+    const modes = ['five', 'team3v3'] as const;
+    for (let i = 0; i < 20; i++) {
+      const mode = modes[i % modes.length];
+      const hero = YXS_HEROES[i % YXS_HEROES.length].id;
+      let st = createYxsMatch(mode, hero, 2000 + i * 19);
+      assertInvariant(st);
+
+      for (let step = 0; step < 150 && st.phase !== 'over'; step++) {
+        if (st.phase === 'respond' && st.pending) {
+          const p = st.pending;
+          if (p.type === 'wugu') {
+            st = resolveYxsWuguPick(st, p.pool[0].id);
+          } else if (p.type === 'pickTargetCard') {
+            const target = st.players[p.targetId];
+            if (p.action === 'dragonBlade') {
+              const slot = (['armor', 'weapon', 'defHorse', 'atkHorse'] as const).find((k) => target.equip[k]);
+              if (slot) st = resolveYxsCardPick(st, { zone: 'equip', slot });
+            } else if (target.hand.length > 0) {
+              st = resolveYxsCardPick(st, { zone: 'hand', index: 0 });
+            } else {
+              const slot = (['armor', 'weapon', 'defHorse', 'atkHorse'] as const).find((k) => target.equip[k]);
+              if (slot) st = resolveYxsCardPick(st, { zone: 'equip', slot });
+              else if (target.judges.length > 0) st = resolveYxsCardPick(st, { zone: 'judge', cardId: target.judges[0].id });
+            }
+          } else if (p.type === 'sanbanfu') {
+            st = respondYxsPrompt(st, step % 2 === 0 ? 'dropCard' : 'extraDmg');
+          } else {
+            st = respondYxsPrompt(st, step % 2 === 0 ? 'skip' : 'play');
+          }
+        } else if (st.phase === 'discard') {
+          const human = st.players[st.turn];
+          st = discardYxsCard(st, human.hand[0].id);
+        } else if (st.phase === 'play') {
+          const cur = st.players[st.turn];
+          if (cur.isHuman) {
+            const playable = cur.hand.find((c) => canPlayYxsCard(st, cur.id, c));
+            if (playable && step % 3 !== 0) {
+              const tgt = st.players.find((t) => t.alive && t.id !== cur.id && canPlayYxsCard(st, cur.id, playable, t.id));
+              st = playYxsCard(st, cur.id, playable.id, tgt?.id);
+            } else {
+              st = endYxsPlayPhase(st);
+            }
+          } else {
+            st = stepAiYxsTurn(st);
+          }
+        }
+        assertInvariant(st);
+      }
+    }
+  });
 });
+
