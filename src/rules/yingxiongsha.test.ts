@@ -7,6 +7,8 @@ import {
   endYxsPlayPhase,
   loadYxsState,
   playYxsCard,
+  resolveYxsCardPick,
+  resolveYxsWuguPick,
   respondYxsPrompt,
   saveYxsState,
   useYxsActiveSkill,
@@ -72,7 +74,11 @@ describe('英雄杀规则引擎', () => {
     const blk = makeCard(803, 'slash', 'club', 4);
     hx.players[0].hand.push(blk);
     const targetCardsBefore = hx.players[1].hand.length;
-    const afterHx = useYxsActiveSkill(hx, 0, { cardId: 803, targetId: 1 });
+    let afterHx = useYxsActiveSkill(hx, 0, { cardId: 803, targetId: 1 });
+    // 目标有多张牌时，兵仙当釜底抽薪会暂停让玩家亲手选牌
+    if (afterHx.pending?.type === 'pickTargetCard') {
+      afterHx = resolveYxsCardPick(afterHx, { zone: 'hand', index: 0 });
+    }
     expect(afterHx.players[1].hand.length).toBe(targetCardsBefore - 1);
 
     // 武则天迁都：交换手牌
@@ -205,5 +211,117 @@ describe('英雄杀规则引擎', () => {
 
     localStorage.setItem(YXS_STORAGE_KEY, 'not-valid-json');
     expect(loadYxsState()).toBeNull();
+  });
+});
+
+describe('英雄杀选牌交互：五谷丰登 / 釜底抽薪 / 探囊取物 / 兵仙', () => {
+  function setup(hero = 'yingzheng') {
+    const s = createYxsMatch('five', hero, 2027);
+    s.turn = 0;
+    s.phase = 'play';
+    s.pending = null;
+    for (const p of s.players) {
+      p.alive = true;
+      p.equip = { weapon: null, armor: null, atkHorse: null, defHorse: null };
+      p.judges = [];
+    }
+    return s;
+  }
+
+  it('玩家打出【五谷丰登】：暂停让玩家从明牌池选牌，选完电脑依次选完', () => {
+    const s = setup();
+    s.players[0].hand = [makeCard(4001, 'harvest', 'heart', 3)];
+    const revealed = [
+      makeCard(4101, 'slash'),
+      makeCard(4102, 'dodge', 'diamond', 2),
+      makeCard(4103, 'medicine', 'heart', 5),
+      makeCard(4104, 'exnihilo', 'heart', 7),
+      makeCard(4105, 'duel', 'spade', 1),
+    ];
+    s.deck.push(...[...revealed].reverse());
+    const after = playYxsCard(s, 0, 4001);
+    expect(after.phase).toBe('respond');
+    expect(after.pending?.type).toBe('wugu');
+    if (after.pending?.type !== 'wugu') throw new Error('no wugu');
+    expect(after.pending.pool.map((c) => c.id)).toEqual(revealed.map((c) => c.id));
+    saveYxsState(after);
+    expect(loadYxsState()?.pending?.type).toBe('wugu');
+
+    const done = resolveYxsWuguPick(after, 4104);
+    expect(done.players[0].hand.some((c) => c.id === 4104)).toBe(true);
+    expect(done.pending).toBeNull();
+    expect(done.phase).toBe('play');
+    expect(done.turn).toBe(0);
+    for (let i = 1; i < 5; i++) expect(done.players[i].hand.some((c) => revealed.some((r) => r.id === c.id))).toBe(true);
+  });
+
+  it('电脑打出【五谷丰登】：轮到玩家时暂停，玩家选后剩余电脑继续', () => {
+    const s = setup();
+    s.turn = 3;
+    s.players[3].hand = [makeCard(4201, 'harvest', 'heart', 4)];
+    const revealed = [
+      makeCard(4301, 'slash'),
+      makeCard(4302, 'dodge', 'diamond', 2),
+      makeCard(4303, 'medicine', 'heart', 5),
+      makeCard(4304, 'exnihilo', 'heart', 7),
+      makeCard(4305, 'duel', 'spade', 1),
+    ];
+    s.deck.push(...[...revealed].reverse());
+    const after = playYxsCard(s, 3, 4201);
+    expect(after.pending?.type).toBe('wugu');
+    if (after.pending?.type !== 'wugu') throw new Error('no wugu');
+    expect(after.pending.pool).toHaveLength(3);
+    expect(after.pending.remainingOrder).toEqual([1, 2]);
+    const chosen = after.pending.pool[2].id;
+    const done = resolveYxsWuguPick(after, chosen);
+    expect(done.players[0].hand.some((c) => c.id === chosen)).toBe(true);
+    expect(done.pending).toBeNull();
+    expect(done.phase).toBe('play');
+    expect(done.turn).toBe(3);
+  });
+
+  it('【釜底抽薪】目标只有多张手牌时暂停，可按索引弃置指定手牌', () => {
+    const s = setup();
+    s.players[0].hand = [makeCard(4401, 'fudi')];
+    s.players[2].hand = [makeCard(4411, 'slash'), makeCard(4412, 'dodge'), makeCard(4413, 'medicine')];
+    const after = playYxsCard(s, 0, 4401, 2);
+    expect(after.phase).toBe('respond');
+    expect(after.pending?.type).toBe('pickTargetCard');
+    const picked = resolveYxsCardPick(after, { zone: 'hand', index: 2 });
+    expect(picked.players[2].hand.map((c) => c.id)).toEqual([4411, 4412]);
+    expect(picked.discard.some((c) => c.id === 4413)).toBe(true);
+    expect(picked.phase).toBe('play');
+  });
+
+  it('【探囊取物】可指定装备槽或判定牌', () => {
+    const s = setup();
+    s.players[0].hand = [makeCard(4501, 'tannang', 'diamond', 3)];
+    s.players[1].hand = [makeCard(4511, 'slash'), makeCard(4512, 'dodge')];
+    s.players[1].equip.armor = makeCard(4513, 'jadeRuyi', 'spade', 2);
+    s.players[1].judges = [makeCard(4514, 'prison', 'spade', 6)];
+    const after = playYxsCard(s, 0, 4501, 1);
+    expect(after.pending?.type).toBe('pickTargetCard');
+    const p1 = resolveYxsCardPick(after, { zone: 'equip', slot: 'armor' });
+    expect(p1.players[1].equip.armor).toBeNull();
+    expect(p1.players[0].hand.some((c) => c.id === 4513)).toBe(true);
+
+    p1.players[0].hand.push(makeCard(4502, 'tannang', 'diamond', 4));
+    const again = playYxsCard(p1, 0, 4502, 1);
+    const p2 = resolveYxsCardPick(again, { zone: 'judge', cardId: 4514 });
+    expect(p2.players[1].judges).toHaveLength(0);
+    expect(p2.players[0].hand.some((c) => c.id === 4514)).toBe(true);
+  });
+
+  it('韩信【兵仙】当釜底抽薪时同样弹出选牌', () => {
+    const s = setup('hanxin');
+    s.players[0].hand = [makeCard(4601, 'slash', 'club', 4)];
+    s.players[1].hand = [makeCard(4611, 'slash')];
+    s.players[1].equip.weapon = makeCard(4612, 'hufu', 'diamond', 1);
+    const after = useYxsActiveSkill(s, 0, { cardId: 4601, targetId: 1 });
+    expect(after.pending?.type).toBe('pickTargetCard');
+    const picked = resolveYxsCardPick(after, { zone: 'equip', slot: 'weapon' });
+    expect(picked.players[1].equip.weapon).toBeNull();
+    expect(picked.players[1].hand).toHaveLength(1);
+    expect(picked.players[0].skillUsed).toBe(true);
   });
 });

@@ -80,7 +80,7 @@ export interface SgsJudgeRecord {
 }
 
 export type SgsCardZonePick =
-  | { zone: 'hand' }
+  | { zone: 'hand'; index?: number }
   | { zone: 'equip'; slot: SgsEquipSlot }
   | { zone: 'judge'; cardId: number };
 
@@ -159,6 +159,15 @@ export type SgsPending =
       playerId: number;
       sourceId: number;
       resumeAoe?: SgsAoeResume;
+    }
+  | {
+      type: 'wugu';
+      /** 打出五谷丰登的角色 */
+      sourceId: number;
+      /** 剩余明牌池 */
+      pool: SgsCard[];
+      /** 排在玩家之后、尚未选牌的存活角色（顺时针） */
+      remainingOrder: number[];
     };
 
 export type SgsPhase = 'play' | 'respond' | 'discard' | 'over';
@@ -242,7 +251,7 @@ export const SGS_CARD_META: Record<
   barbarians: { name: '南蛮入侵', category: 'trick', desc: '所有其他角色依次打出【杀】，否则受 1 点伤害。' },
   arrows: { name: '万箭齐发', category: 'trick', desc: '所有其他角色依次打出【闪】，否则受 1 点伤害。' },
   peachGarden: { name: '桃园结义', category: 'trick', desc: '所有已受伤角色各回复 1 点体力。' },
-  harvest: { name: '五谷丰登', category: 'trick', desc: '所有存活角色各摸 1 张牌。' },
+  harvest: { name: '五谷丰登', category: 'trick', desc: '亮出等同于存活人数的牌，从使用者开始依次各挑选 1 张。' },
   nullify: { name: '无懈可击', category: 'trick', desc: '抵消一张锦囊牌对你产生的效果。' },
   indulgence: { name: '乐不思蜀', category: 'delay', desc: '置入目标判定区；若判定牌不为红桃，跳过出牌阶段。' },
   lightning: { name: '闪电', category: 'delay', desc: '置入判定区；若判定为 ♠2-9 受 3 点雷伤，否则传给下家。' },
@@ -253,7 +262,7 @@ export const SGS_CARD_META: Record<
   dilu: { name: '的卢', category: 'equip', slot: 'defHorse', desc: '防御马（+1）：其他角色计算与你的距离 +1。' },
 };
 
-const AI_NAMES = ['荀彧', '夏侯惇', '张辽', '典韦', '黄忠', '马超', '魏延', '甘宁', '吕蒙', '陆逊', '貂蝉', '袁绍'];
+const AI_NAMES = ['Alex', 'Maya', 'Leo', 'Chloe', 'Sam', 'Nina', 'Max', 'Ruby', 'Ben', 'Zoe', 'Jack', 'Lily'];
 
 export function isRedSuit(suit: SgsSuit): boolean {
   return suit === 'heart' || suit === 'diamond';
@@ -466,12 +475,20 @@ export function hasAnyCardOnField(p: SgsPlayer): boolean {
   );
 }
 
+/** 目标身上可被拆/顺/反馈的牌总数（每张手牌单独计 1 张）。 */
+export function countSgsPickableCards(target: SgsPlayer, includeJudges: boolean): number {
+  let n = target.hand.length;
+  for (const slot of SGS_EQUIP_SLOTS) if (target.equip[slot]) n += 1;
+  if (includeJudges) n += target.judges.length;
+  return n;
+}
+
 export function getSelectableTargetCards(target: SgsPlayer, includeJudges: boolean): SgsCardPickOption[] {
   const options: SgsCardPickOption[] = [];
-  if (target.hand.length > 0) {
+  for (let i = 0; i < target.hand.length; i++) {
     options.push({
-      pick: { zone: 'hand' },
-      label: `手牌（暗抽 1 张，共 ${target.hand.length} 张）`,
+      pick: { zone: 'hand', index: i },
+      label: `🂠 手牌 ${i + 1}`,
     });
   }
   for (const slot of SGS_EQUIP_SLOTS) {
@@ -817,7 +834,10 @@ function executeCardPick(
 ): { card: SgsCard; zoneLabel: string } | null {
   if (pick.zone === 'hand') {
     if (target.hand.length === 0) return null;
-    const idx = Math.floor(nextRand(state) * target.hand.length);
+    const idx =
+      pick.index !== undefined && pick.index >= 0 && pick.index < target.hand.length
+        ? pick.index
+        : Math.floor(nextRand(state) * target.hand.length);
     const [card] = target.hand.splice(idx, 1);
     return { card, zoneLabel: '手牌' };
   }
@@ -975,7 +995,7 @@ export function applySgsDamage(
     if (src && src.alive) {
       const options = getSelectableTargetCards(src, false);
       if (options.length > 0) {
-        if (target.isHuman && options.length >= 2) {
+        if (target.isHuman && countSgsPickableCards(src, false) >= 2) {
           state.phase = 'respond';
           state.pending = {
             type: 'fankui',
@@ -1373,6 +1393,118 @@ function resolveSlashOnTarget(state: SgsState, attacker: SgsPlayer, target: SgsP
   }
 }
 
+
+function drawOneFromDeck(state: SgsState): SgsCard | null {
+  if (state.deck.length === 0) {
+    if (state.discard.length === 0) return null;
+    state.deck = shuffleWith(state.discard, state);
+    state.discard = [];
+    pushLog(state, '牌堆已空，重新洗入弃牌堆。');
+  }
+  return state.deck.pop() ?? null;
+}
+
+function wuguCardText(card: SgsCard): string {
+  return `${suitText(card.suit)}${rankText(card.rank)} ${SGS_CARD_META[card.kind].name}`;
+}
+
+function aiWuguScore(state: SgsState, ai: SgsPlayer, card: SgsCard): number {
+  const cat = SGS_CARD_META[card.kind].category;
+  if (card.kind === 'peach') return ai.hp < ai.maxHp ? 100 : 70;
+  if (cat === 'equip') {
+    const slot = SGS_CARD_META[card.kind].slot;
+    return slot && !ai.equip[slot] ? 80 : 45;
+  }
+  if (card.kind === 'dodge') return 65;
+  if (card.kind === 'slash') return 60;
+  if (card.kind === 'nullify') return 55;
+  if (cat === 'trick') return 50;
+  if (card.kind === 'exnihilo') return 75;
+  void state;
+  return 30;
+}
+
+function aiPickWugu(state: SgsState, ai: SgsPlayer, pool: SgsCard[]): void {
+  if (pool.length === 0) return;
+  let best = 0;
+  for (let i = 1; i < pool.length; i++) {
+    if (aiWuguScore(state, ai, pool[i]) > aiWuguScore(state, ai, pool[best])) best = i;
+  }
+  const [card] = pool.splice(best, 1);
+  ai.hand.push(card);
+  const msg = `${ai.name} 通过【五谷丰登】选走了 ${wuguCardText(card)}`;
+  pushLog(state, `${msg}。`);
+  setLastAction(state, msg);
+}
+
+function finishSgsHarvest(state: SgsState, pool: SgsCard[]): void {
+  if (pool.length > 0) {
+    state.discard.push(...pool);
+    pushLog(state, `【五谷丰登】剩余 ${pool.length} 张明牌置入弃牌堆。`);
+  }
+  pool.length = 0;
+  state.pending = null;
+  if (state.phase !== 'over') state.phase = 'play';
+}
+
+/** 从 order 依次让电脑选牌；遇到存活的玩家则暂停进入 wugu pending。 */
+function continueSgsHarvest(state: SgsState, sourceId: number, pool: SgsCard[], order: number[]): void {
+  for (let i = 0; i < order.length; i++) {
+    if (pool.length === 0) break;
+    const pl = state.players[order[i]];
+    if (!pl || !pl.alive) continue;
+    if (pl.isHuman) {
+      state.phase = 'respond';
+      state.pending = { type: 'wugu', sourceId, pool: [...pool], remainingOrder: order.slice(i + 1) };
+      const msg = '【五谷丰登】轮到你，请从明牌中挑选 1 张';
+      pushLog(state, `${msg}。`);
+      setLastAction(state, msg);
+      return;
+    }
+    aiPickWugu(state, pl, pool);
+  }
+  finishSgsHarvest(state, pool);
+}
+
+function startSgsHarvest(state: SgsState, p: SgsPlayer): void {
+  const order: number[] = [];
+  const n = state.players.length;
+  for (let step = 0; step < n; step++) {
+    const pl = state.players[(p.id + step) % n];
+    if (pl.alive) order.push(pl.id);
+  }
+  const pool: SgsCard[] = [];
+  for (let i = 0; i < order.length; i++) {
+    const c = drawOneFromDeck(state);
+    if (!c) break;
+    pool.push(c);
+  }
+  const msg = `${p.name} 使用【五谷丰登】，亮出 ${pool.length} 张牌：${pool.map(wuguCardText).join('、')}`;
+  pushLog(state, `${msg}。`);
+  setLastAction(state, msg);
+  continueSgsHarvest(state, p.id, pool, order);
+}
+
+export function resolveSgsWuguPick(state: SgsState, cardId: number): SgsState {
+  const next = cloneState(state);
+  const pending = next.pending;
+  if (!pending || pending.type !== 'wugu' || next.phase !== 'respond') return next;
+  const idx = pending.pool.findIndex((c) => c.id === cardId);
+  if (idx === -1) return next;
+  const human = next.players.find((pl) => pl.isHuman);
+  if (!human) return next;
+  const pool = [...pending.pool];
+  const [card] = pool.splice(idx, 1);
+  human.hand.push(card);
+  const msg = `你通过【五谷丰登】选走了 ${wuguCardText(card)}`;
+  pushLog(next, `${msg}。`);
+  setLastAction(next, msg);
+  next.pending = null;
+  next.phase = 'play';
+  continueSgsHarvest(next, pending.sourceId, pool, [...pending.remainingOrder]);
+  return next;
+}
+
 export function playSgsCard(state: SgsState, playerId: number, cardId: number, targetId?: number, asSlash = false): SgsState {
   const next = cloneState(state);
   const p = next.players[playerId];
@@ -1453,12 +1585,7 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
 
   if (card.kind === 'harvest') {
     next.discard.push(card);
-    pushLog(next, `${p.name} 使用【五谷丰登】，所有存活角色各摸 1 张牌。`);
-    setLastAction(next, `${p.name} 使用【五谷丰登】`);
-    for (let step = 0; step < next.players.length; step++) {
-      const pl = next.players[(playerId + step) % next.players.length];
-      if (pl.alive) drawCards(next, pl, 1);
-    }
+    startSgsHarvest(next, p);
     return next;
   }
 
@@ -1468,7 +1595,7 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
     if (tryAiNullify(next, target.id, '过河拆桥')) return next;
     const options = getSelectableTargetCards(target, true);
     if (options.length === 0) return next;
-    if (p.isHuman && options.length >= 2) {
+    if (p.isHuman && countSgsPickableCards(target, true) >= 2) {
       next.phase = 'respond';
       next.pending = { type: 'pickTargetCard', action: 'dismantle', playerId: p.id, targetId: target.id };
       setLastAction(next, `你对 ${target.name} 使用【过河拆桥】，请选择要拆置的牌`);
@@ -1490,7 +1617,7 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
     if (tryAiNullify(next, target.id, '顺手牵羊')) return next;
     const options = getSelectableTargetCards(target, true);
     if (options.length === 0) return next;
-    if (p.isHuman && options.length >= 2) {
+    if (p.isHuman && countSgsPickableCards(target, true) >= 2) {
       next.phase = 'respond';
       next.pending = { type: 'pickTargetCard', action: 'snatch', playerId: p.id, targetId: target.id };
       setLastAction(next, `你对 ${target.name} 使用【顺手牵羊】，请选择要顺走的牌`);
