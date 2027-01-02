@@ -837,7 +837,7 @@ export function resolveYxsWuguPick(state: YxsState, cardId: number): YxsState {
   next.pending = null;
   next.phase = 'play';
   continueYxsHarvest(next, pending.sourceId, pool, [...pending.remainingOrder]);
-  return next;
+  return ensureYxsStateInvariant(next);
 }
 
 /** 人类使用者对目标拆/顺：总牌数 ≥ 2 时暂停让玩家亲手选牌，否则直接处理唯一的一张。 */
@@ -909,7 +909,7 @@ export function resolveYxsCardPick(state: YxsState, pick: YxsCardZonePick): YxsS
   } else if (pending.action === 'dragonBlade') {
     resolveYxsDying(next, target.id, pending.slashSourceId ?? null);
   }
-  return next;
+  return ensureYxsStateInvariant(next);
 }
 
 export function createYxsMatch(mode: YxsMode, humanHeroId = 'yingzheng', seed?: number): YxsState {
@@ -1079,7 +1079,11 @@ function beginYxsTurn(state: YxsState, turnIdx: number): void {
   p.skillUsed = false;
 
   const { skipPlay } = runYxsJudgePhase(state, p);
-  if (isOver(state) || !p.alive) return;
+  if (isOver(state)) return;
+  if (!p.alive) {
+    advanceYxsTurn(state);
+    return;
+  }
 
   const drawCount = p.hero.id === 'yingzheng' ? 3 : 2;
   drawYxsCards(state, p, drawCount);
@@ -1355,7 +1359,7 @@ export function playYxsCard(state: YxsState, playerId: number, cardId: number, t
   }
 
   next.discard.push(card);
-  return next;
+  return ensureYxsStateInvariant(next);
 }
 
 type SgsOrYxs<T> = T;
@@ -1436,7 +1440,11 @@ function resolveYxsDuelStep(state: YxsState, sourceId: number, targetId: number,
   if (state.phase === 'over') return;
   const responder = state.players[responderId];
   const otherId = responderId === sourceId ? targetId : sourceId;
-  if (!responder || !responder.alive) return;
+  if (!responder || !responder.alive) {
+    state.pending = null;
+    state.phase = 'play';
+    return;
+  }
 
   if (responder.isHuman) {
     state.phase = 'respond';
@@ -1475,6 +1483,7 @@ export function respondYxsPrompt(
     next.phase = 'play';
     if (action === 'dropCard' && hasAnyYxsFieldCard(target)) {
       if (countYxsPickableCards(target) >= 2) {
+        next.phase = 'respond';
         next.pending = {
           type: 'pickTargetCard',
           action: 'sanbanfu',
@@ -1483,7 +1492,7 @@ export function respondYxsPrompt(
           baseDamage: pending.baseDamage,
         };
         pushLog(next, `${attacker.name}【三板斧】：请选择弃置 ${target.name} 的哪 1 张牌。`);
-        return next;
+        return ensureYxsStateInvariant(next);
       }
       const only = onlyYxsCardPick(target);
       const taken = only ? executeYxsCardPick(next, target, only) : null;
@@ -1558,8 +1567,9 @@ export function respondYxsPrompt(
         next.discard.push(nc);
         pushLog(next, '你打出【无懈可击】，抵消了烽火狼烟！');
         next.pending = null;
+        next.phase = 'play';
         processYxsAoeQueue(next, 'aoeSlash', pending.sourceId, queue);
-        return next;
+        return ensureYxsStateInvariant(next);
       }
     }
     if (action === 'play') {
@@ -1569,16 +1579,18 @@ export function respondYxsPrompt(
         next.discard.push(c);
         pushLog(next, `你打出【${YXS_CARD_META[c.kind].name}】抵挡烽火狼烟。`);
         next.pending = null;
+        next.phase = 'play';
         processYxsAoeQueue(next, 'aoeSlash', pending.sourceId, queue);
-        return next;
+        return ensureYxsStateInvariant(next);
       }
     }
     next.pending = null;
+    next.phase = 'play';
     applyYxsDamage(next, target.id, 1, pending.sourceId, false);
-    if (!isOver(next)) {
+    if (!isOver(next) && (next.phase as YxsPhase) !== 'respond') {
       processYxsAoeQueue(next, 'aoeSlash', pending.sourceId, queue);
     }
-    return next;
+    return ensureYxsStateInvariant(next);
   }
 
   if (pending.type === 'aoeDodge') {
@@ -1591,8 +1603,9 @@ export function respondYxsPrompt(
         next.discard.push(nc);
         pushLog(next, '你打出【无懈可击】，抵消了万箭齐发！');
         next.pending = null;
+        next.phase = 'play';
         processYxsAoeQueue(next, 'aoeDodge', pending.sourceId, queue);
-        return next;
+        return ensureYxsStateInvariant(next);
       }
     }
     if (action === 'jadeRuyi' && target.equip.armor?.kind === 'jadeRuyi' && !pending.usedJadeRuyi) {
@@ -1611,10 +1624,11 @@ export function respondYxsPrompt(
         pushLog(next, `你触发【玉如意】${next.lastJudge.detail}`);
         if (ok) {
           next.pending = null;
+          next.phase = 'play';
           processYxsAoeQueue(next, 'aoeDodge', pending.sourceId, queue);
         }
       }
-      return next;
+      return ensureYxsStateInvariant(next);
     }
     if (action === 'play') {
       const idx = target.hand.findIndex((c) => c.kind === 'dodge');
@@ -1623,16 +1637,18 @@ export function respondYxsPrompt(
         next.discard.push(c);
         pushLog(next, '你打出【闪】躲过万箭齐发。');
         next.pending = null;
+        next.phase = 'play';
         processYxsAoeQueue(next, 'aoeDodge', pending.sourceId, queue);
-        return next;
+        return ensureYxsStateInvariant(next);
       }
     }
     next.pending = null;
+    next.phase = 'play';
     applyYxsDamage(next, target.id, 1, pending.sourceId, false);
-    if (!isOver(next)) {
+    if (!isOver(next) && (next.phase as YxsPhase) !== 'respond') {
       processYxsAoeQueue(next, 'aoeDodge', pending.sourceId, queue);
     }
-    return next;
+    return ensureYxsStateInvariant(next);
   }
 
   if (pending.type === 'duel') {
@@ -1656,14 +1672,15 @@ export function respondYxsPrompt(
         next.discard.push(c);
         pushLog(next, `你在决斗中打出【${YXS_CARD_META[c.kind].name}】。`);
         next.pending = null;
+        next.phase = 'play';
         resolveYxsDuelStep(next, pending.sourceId, pending.targetId, otherId);
-        return next;
+        return ensureYxsStateInvariant(next);
       }
     }
     next.pending = null;
     next.phase = 'play';
     applyYxsDamage(next, responder.id, 1, otherId, false);
-    return next;
+    return ensureYxsStateInvariant(next);
   }
 
   return next;
@@ -1757,7 +1774,7 @@ export function endYxsPlayPhase(state: YxsState): YxsState {
   if (next.phase !== 'play') return next;
   const p = next.players[next.turn];
   finishYxsTurn(next, p);
-  return next;
+  return ensureYxsStateInvariant(next);
 }
 
 export function discardYxsCard(state: YxsState, cardId: number): YxsState {
@@ -1772,7 +1789,7 @@ export function discardYxsCard(state: YxsState, cardId: number): YxsState {
     applyEndTurnSkills(next, p);
     advanceYxsTurn(next);
   }
-  return next;
+  return ensureYxsStateInvariant(next);
 }
 
 function chooseAiYxsTarget(state: YxsState, ai: YxsPlayer, candidates: YxsPlayer[]): YxsPlayer | null {
@@ -1907,7 +1924,68 @@ export function stepAiYxsTurn(state: YxsState): YxsState {
   if (next.phase === 'play' && next.turn === ai.id) {
     next = endYxsPlayPhase(next);
   }
-  return next;
+  return ensureYxsStateInvariant(next);
+}
+
+export function ensureYxsStateInvariant(state: YxsState, depth = 0): YxsState {
+  if (depth > 8) return state;
+  if (state.phase === 'over') {
+    state.pending = null;
+    return state;
+  }
+  if (checkYxsWinner(state)) {
+    return state;
+  }
+  if (state.pending) {
+    const p = state.pending;
+    let valid = true;
+    if (p.type === 'pickTargetCard') {
+      const actor = state.players[p.playerId];
+      const target = state.players[p.targetId];
+      const equipOnly = p.action === 'dragonBlade';
+      valid = Boolean(actor && actor.alive && target && target.alive && countYxsPickableCards(target, !equipOnly, equipOnly) > 0);
+    } else if (p.type === 'wugu') {
+      valid = Array.isArray(p.pool) && p.pool.length > 0;
+    } else if (p.type === 'sanbanfu') {
+      valid = Boolean(state.players[p.sourceId]?.alive && state.players[p.targetId]?.alive);
+    } else if (p.type === 'dodge') {
+      valid = Boolean(state.players[p.targetId]?.alive);
+    } else if (p.type === 'aoeSlash' || p.type === 'aoeDodge') {
+      valid = Boolean(state.players[p.targetId]?.alive);
+      if (!valid) {
+        const queue = [...p.queue];
+        const aoeType = p.type;
+        const sourceId = p.sourceId;
+        state.pending = null;
+        state.phase = 'play';
+        processYxsAoeQueue(state, aoeType, sourceId, queue);
+        return ensureYxsStateInvariant(state, depth + 1);
+      }
+    } else if (p.type === 'duel') {
+      valid = Boolean(state.players[p.responderId]?.alive);
+    }
+    if (!valid) {
+      state.pending = null;
+      state.phase = 'play';
+    } else {
+      state.phase = 'respond';
+      return state;
+    }
+  }
+
+  if (state.phase === 'respond') {
+    state.phase = 'play';
+  }
+
+  if (state.phase === 'play' || state.phase === 'discard') {
+    const cur = state.players[state.turn];
+    if (!cur || !cur.alive) {
+      advanceYxsTurn(state);
+      return ensureYxsStateInvariant(state, depth + 1);
+    }
+  }
+
+  return state;
 }
 
 export function saveYxsState(state: YxsState): void {
@@ -1935,7 +2013,7 @@ export function loadYxsState(): YxsState | null {
     ) {
       return null;
     }
-    return parsed;
+    return ensureYxsStateInvariant(parsed);
   } catch {
     return null;
   }

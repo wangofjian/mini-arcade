@@ -1252,7 +1252,11 @@ function beginTurn(state: SgsState, turnIdx: number): void {
 
 function finishBeginTurnAfterGuanxing(state: SgsState, p: SgsPlayer): void {
   const { skipPlay } = runJudgePhase(state, p);
-  if (state.phase === 'over' || !p.alive) return;
+  if (state.phase === 'over') return;
+  if (!p.alive) {
+    advanceTurn(state);
+    return;
+  }
 
   const drawCount = p.general.id === 'zhouyu' ? 3 : 2;
   drawCards(state, p, drawCount);
@@ -1286,7 +1290,7 @@ export function resolveGuanxing(state: SgsState, putTopIds: number[]): SgsState 
   pushLog(next, `${p.name}【观星】将 ${topCards.length} 张牌留在牌堆顶，${bottomCards.length} 张置底。`);
   setLastAction(next, `你完成【观星】（留顶 ${topCards.length} / 置底 ${bottomCards.length}）`);
   finishBeginTurnAfterGuanxing(next, p);
-  return next;
+  return ensureSgsStateInvariant(next);
 }
 
 function autoDiscardToLimit(state: SgsState, p: SgsPlayer): void {
@@ -1502,7 +1506,7 @@ export function resolveSgsWuguPick(state: SgsState, cardId: number): SgsState {
   next.pending = null;
   next.phase = 'play';
   continueSgsHarvest(next, pending.sourceId, pool, [...pending.remainingOrder]);
-  return next;
+  return ensureSgsStateInvariant(next);
 }
 
 export function playSgsCard(state: SgsState, playerId: number, cardId: number, targetId?: number, asSlash = false): SgsState {
@@ -1680,7 +1684,7 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
   }
 
   next.discard.push(card);
-  return next;
+  return ensureSgsStateInvariant(next);
 }
 
 export function resolveSgsCardPick(state: SgsState, pick: SgsCardZonePick | 'skip'): SgsState {
@@ -1730,10 +1734,10 @@ export function resolveSgsCardPick(state: SgsState, pick: SgsCardZonePick | 'ski
     if (resumeAoe && !isOver(next)) {
       processAoeQueue(next, resumeAoe.type, resumeAoe.sourceId, resumeAoe.sourceCard, [...resumeAoe.queue]);
     }
-    return next;
+    return ensureSgsStateInvariant(next);
   }
 
-  return next;
+  return ensureSgsStateInvariant(next);
 }
 
 function getOtherAliveIds(state: SgsState, fromId: number): number[] {
@@ -1829,7 +1833,11 @@ function resolveDuelStep(
   if (state.phase === 'over') return;
   const responder = state.players[responderId];
   const otherId = responderId === sourceId ? targetId : sourceId;
-  if (!responder || !responder.alive) return;
+  if (!responder || !responder.alive) {
+    state.pending = null;
+    state.phase = 'play';
+    return;
+  }
 
   if (responder.isHuman) {
     state.phase = 'respond';
@@ -1963,7 +1971,7 @@ export function respondSgsPrompt(
     next.phase = 'play';
     setLastAction(next, `${attacker.name} 对你出【杀】→ 命中（-${pending.damage} 血）`);
     applySgsDamage(next, target.id, pending.damage, attacker.id, pending.sourceCard);
-    return next;
+    return ensureSgsStateInvariant(next);
   }
 
   if (pending.type === 'bladeChase') {
@@ -1982,7 +1990,7 @@ export function respondSgsPrompt(
       pushLog(next, '你放弃了青龙偃月刀追杀。');
       setLastAction(next, '你放弃了【青龙偃月刀】追杀');
     }
-    return next;
+    return ensureSgsStateInvariant(next);
   }
 
   if (pending.type === 'aoeSlash') {
@@ -1996,8 +2004,9 @@ export function respondSgsPrompt(
         pushLog(next, '你打出【无懈可击】，抵消了南蛮入侵！');
         setLastAction(next, '你用【无懈可击】抵消了南蛮入侵');
         next.pending = null;
+        next.phase = 'play';
         processAoeQueue(next, 'aoeSlash', pending.sourceId, pending.sourceCard, queue);
-        return next;
+        return ensureSgsStateInvariant(next);
       }
     }
     if (action === 'play') {
@@ -2007,11 +2016,13 @@ export function respondSgsPrompt(
         pushLog(next, `你打出${taken.fromEquip ? '装备区' : ''}【${SGS_CARD_META[taken.card.kind].name}】抵挡南蛮入侵。`);
         setLastAction(next, '你打出【杀】抵挡了南蛮入侵');
         next.pending = null;
+        next.phase = 'play';
         processAoeQueue(next, 'aoeSlash', pending.sourceId, pending.sourceCard, queue);
-        return next;
+        return ensureSgsStateInvariant(next);
       }
     }
     next.pending = null;
+    next.phase = 'play';
     setLastAction(next, '你未打出【杀】，受到南蛮入侵 1 点伤害');
     applySgsDamage(next, target.id, 1, pending.sourceId, pending.sourceCard, {
       type: 'aoeSlash',
@@ -2019,10 +2030,10 @@ export function respondSgsPrompt(
       sourceCard: pending.sourceCard,
       queue,
     });
-    if (!isOver(next) && next.phase !== 'respond') {
+    if (!isOver(next) && (next.phase as SgsPhase) !== 'respond') {
       processAoeQueue(next, 'aoeSlash', pending.sourceId, pending.sourceCard, queue);
     }
-    return next;
+    return ensureSgsStateInvariant(next);
   }
 
   if (pending.type === 'aoeDodge') {
@@ -2036,8 +2047,9 @@ export function respondSgsPrompt(
         pushLog(next, '你打出【无懈可击】，抵消了万箭齐发！');
         setLastAction(next, '你用【无懈可击】抵消了万箭齐发');
         next.pending = null;
+        next.phase = 'play';
         processAoeQueue(next, 'aoeDodge', pending.sourceId, pending.sourceCard, queue);
-        return next;
+        return ensureSgsStateInvariant(next);
       }
     }
     if (action === 'eightDiagram' && target.equip.armor?.kind === 'eightDiagram' && !pending.usedEightDiagram) {
@@ -2057,10 +2069,11 @@ export function respondSgsPrompt(
         if (ok) {
           setLastAction(next, `【八卦阵】判定 ${suitText(judged.suit)}${rankText(judged.rank)} 躲过万箭齐发！`);
           next.pending = null;
+          next.phase = 'play';
           processAoeQueue(next, 'aoeDodge', pending.sourceId, pending.sourceCard, queue);
         }
       }
-      return next;
+      return ensureSgsStateInvariant(next);
     }
     if (action === 'play') {
       const idx = target.hand.findIndex((c) => canUseAsDodge(target, c));
@@ -2070,11 +2083,13 @@ export function respondSgsPrompt(
         pushLog(next, `你打出【${SGS_CARD_META[c.kind].name}】躲过万箭齐发。`);
         setLastAction(next, '你打出【闪】躲过了万箭齐发');
         next.pending = null;
+        next.phase = 'play';
         processAoeQueue(next, 'aoeDodge', pending.sourceId, pending.sourceCard, queue);
-        return next;
+        return ensureSgsStateInvariant(next);
       }
     }
     next.pending = null;
+    next.phase = 'play';
     setLastAction(next, '你未打出【闪】，受到万箭齐发 1 点伤害');
     applySgsDamage(next, target.id, 1, pending.sourceId, pending.sourceCard, {
       type: 'aoeDodge',
@@ -2082,10 +2097,10 @@ export function respondSgsPrompt(
       sourceCard: pending.sourceCard,
       queue,
     });
-    if (!isOver(next) && next.phase !== 'respond') {
+    if (!isOver(next) && (next.phase as SgsPhase) !== 'respond') {
       processAoeQueue(next, 'aoeDodge', pending.sourceId, pending.sourceCard, queue);
     }
-    return next;
+    return ensureSgsStateInvariant(next);
   }
 
   if (pending.type === 'duel') {
@@ -2109,15 +2124,16 @@ export function respondSgsPrompt(
         next.discard.push(taken.card);
         pushLog(next, `你在决斗中打出${taken.fromEquip ? '装备区' : ''}【${SGS_CARD_META[taken.card.kind].name}】。`);
         next.pending = null;
+        next.phase = 'play';
         resolveDuelStep(next, pending.sourceId, pending.targetId, otherId, pending.sourceCard);
-        return next;
+        return ensureSgsStateInvariant(next);
       }
     }
     next.pending = null;
     next.phase = 'play';
     setLastAction(next, '你在【决斗】中落败，受到 1 点伤害');
     applySgsDamage(next, responder.id, 1, otherId, pending.sourceCard);
-    return next;
+    return ensureSgsStateInvariant(next);
   }
 
   return next;
@@ -2223,7 +2239,7 @@ export function endSgsPlayPhase(state: SgsState): SgsState {
   }
   autoDiscardToLimit(next, p);
   advanceTurn(next);
-  return next;
+  return ensureSgsStateInvariant(next);
 }
 
 export function discardSgsCard(state: SgsState, cardId: number): SgsState {
@@ -2237,7 +2253,7 @@ export function discardSgsCard(state: SgsState, cardId: number): SgsState {
   if (p.hand.length <= handLimit(p)) {
     advanceTurn(next);
   }
-  return next;
+  return ensureSgsStateInvariant(next);
 }
 
 function chooseAiTarget(state: SgsState, ai: SgsPlayer, candidates: SgsPlayer[]): SgsPlayer | null {
@@ -2377,7 +2393,83 @@ export function stepAiSgsTurn(state: SgsState): SgsState {
   if (next.phase === 'play' && next.turn === aiId) {
     next = endSgsPlayPhase(next);
   }
-  return next;
+  return ensureSgsStateInvariant(next);
+}
+
+export function ensureSgsStateInvariant(state: SgsState, depth = 0): SgsState {
+  if (depth > 8) return state;
+  if (state.phase === 'over') {
+    state.pending = null;
+    return state;
+  }
+  if (checkWinner(state)) {
+    return state;
+  }
+  if (state.pending) {
+    const p = state.pending;
+    let valid = true;
+    if (p.type === 'pickTargetCard') {
+      const actor = state.players[p.playerId];
+      const target = state.players[p.targetId];
+      valid = Boolean(actor && actor.alive && target && target.alive && countSgsPickableCards(target, true) > 0);
+    } else if (p.type === 'fankui') {
+      const simayi = state.players[p.playerId];
+      const src = state.players[p.sourceId];
+      valid = Boolean(simayi && simayi.alive && src && src.alive && countSgsPickableCards(src, false) > 0);
+      if (!valid) {
+        const resumeAoe = p.resumeAoe;
+        state.pending = null;
+        state.phase = 'play';
+        if (resumeAoe && !isOver(state)) {
+          processAoeQueue(state, resumeAoe.type, resumeAoe.sourceId, resumeAoe.sourceCard, [...resumeAoe.queue]);
+        }
+        return ensureSgsStateInvariant(state, depth + 1);
+      }
+    } else if (p.type === 'wugu') {
+      valid = Array.isArray(p.pool) && p.pool.length > 0;
+    } else if (p.type === 'dodge') {
+      valid = Boolean(state.players[p.targetId]?.alive);
+    } else if (p.type === 'bladeChase') {
+      valid = Boolean(state.players[p.sourceId]?.alive && state.players[p.targetId]?.alive);
+    } else if (p.type === 'aoeSlash' || p.type === 'aoeDodge') {
+      valid = Boolean(state.players[p.targetId]?.alive);
+      if (!valid) {
+        const queue = [...p.queue];
+        const aoeType = p.type;
+        const sourceId = p.sourceId;
+        const sourceCard = p.sourceCard;
+        state.pending = null;
+        state.phase = 'play';
+        processAoeQueue(state, aoeType, sourceId, sourceCard, queue);
+        return ensureSgsStateInvariant(state, depth + 1);
+      }
+    } else if (p.type === 'duel') {
+      valid = Boolean(state.players[p.responderId]?.alive);
+    } else if (p.type === 'guanxing') {
+      valid = Boolean(state.players[p.playerId]?.alive);
+    }
+    if (!valid) {
+      state.pending = null;
+      state.phase = 'play';
+    } else {
+      state.phase = 'respond';
+      return state;
+    }
+  }
+
+  if (state.phase === 'respond') {
+    state.phase = 'play';
+  }
+
+  if (state.phase === 'play' || state.phase === 'discard') {
+    const cur = state.players[state.turn];
+    if (!cur || !cur.alive) {
+      advanceTurn(state);
+      return ensureSgsStateInvariant(state, depth + 1);
+    }
+  }
+
+  return state;
 }
 
 export function saveSgsState(state: SgsState): void {
@@ -2405,7 +2497,7 @@ export function loadSgsState(): SgsState | null {
     ) {
       return null;
     }
-    return parsed;
+    return ensureSgsStateInvariant(parsed);
   } catch {
     return null;
   }
