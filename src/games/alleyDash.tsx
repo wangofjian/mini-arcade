@@ -261,7 +261,7 @@ export default function AlleyDash() {
       ctx.fillStyle = '#f4efe6';
       ctx.font = 'bold 32px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('街巷快送', CW / 2, 52);
+      ctx.fillText('疯狂出租车', CW / 2, 52);
       ctx.font = '15px sans-serif';
       ctx.fillStyle = '#d4c4a8';
       ctx.fillText(AL_OUR_NAME + ' · 接客、抄近路、越快小费越多。建议横屏。', CW / 2, 84);
@@ -465,7 +465,7 @@ export default function AlleyDash() {
         drawCar(t.x - ox, t.y - oy, t.heading, cols[t.route % cols.length]!, '#1a2228cc', false, false, '');
       }
       const p = m.car;
-      drawCar(p.x - ox, p.y - oy, p.heading, p.hitLock > 0 ? '#c06040' : '#e8b030', '#2a2010cc', p.drifting, true, p.drifting ? '腰移' : AL_OUR_NAME);
+      drawCar(p.x - ox, p.y - oy, p.heading, p.hitLock > 0 ? '#c06040' : '#e8b030', '#2a2010cc', p.drifting, true, p.drifting ? '漂移' : AL_OUR_NAME);
 
       // guide arrows
       if (m.carrying != null) {
@@ -510,7 +510,7 @@ export default function AlleyDash() {
       ctx.font = '11px sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText('加速', 20, CH - 40);
-      ctx.fillText(p.drifting ? '腰移中' : p.boostT > 0 ? '漂后加速' : '', 150, CH - 28);
+      ctx.fillText(p.drifting ? '漂移中' : p.boostT > 0 ? '漂后加速' : '', 150, CH - 28);
 
       // fare strip
       const offers = m.fares.filter((f) => f.status === 'offer' || f.status === 'carry');
@@ -606,12 +606,12 @@ export default function AlleyDash() {
   const canNext = ended && hud.stars >= 2 && hud.level < AL_LEVEL_COUNT && hud.level + 1 <= hud.save.unlocked;
 
   return (
-    <Page title="街巷快送" width="wide" lang="zh-Hans" summary="俯视街区送客。接几种客人，抄近路、腰移和加速，时限内达到目标金额；送得越快小费越多。">
+    <Page title="疯狂出租车" width="wide" lang="zh-Hans" summary="俯视街区送客。接几种客人，抄近路、漂移和加速，时限内达到目标金额；送得越快小费越多。">
       <ImmersiveFrame
         layout="overlay"
         stageRef={stageRef}
         focusRef={canvas}
-        intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」，建议横屏。十字键转向与加速/制动，右侧按住「漂」腰移、松开有短加速，「氮」喷加速。按时达到目标金额且剩余时间多为三星。</p>}
+        intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」，建议横屏。十字键转向与加速/制动，右侧按住「漂」漂移、松开有短加速，「氮」喷加速。按时达到目标金额且剩余时间多为三星。</p>}
         hudStats={playing ? (<><span>{hud.levelName}</span><span>{hud.mapName}</span><span>{hud.money}/{hud.target}</span><span>{hud.time.toFixed(1)}s</span><span>{hud.paused ? '已暂停' : hud.phase === 'won' ? '完成' : hud.phase === 'lost' ? '未达标' : hud.phase === 'countdown' ? '倒计时' : '送客中'}</span></>) : <span>选择关卡</span>}
         hudActions={playing ? (<><Button label={hud.paused ? '继续' : '暂停'} onClick={togglePause} disabled={ended} /><Button label="重试" onClick={retry} />{canNext ? <Button label="下一关" variant="primary" onClick={nextLevel} /> : null}<Button label="选关" onClick={backSelect} /></>) : null}
         hudMsg={playing ? <span>{hud.message}</span> : null}
@@ -624,7 +624,7 @@ export default function AlleyDash() {
               down: { mode: 'hold', onDown: () => hold('brake', true), onUp: () => hold('brake', false), ariaLabel: '制动' },
             }}
             actions={[
-              { label: '漂', ariaLabel: '腰移', onDown: () => hold('drift', true), onUp: () => hold('drift', false) },
+              { label: '漂', ariaLabel: '漂移', onDown: () => hold('drift', true), onUp: () => hold('drift', false) },
               { label: '氮', ariaLabel: '加速喷射', onDown: () => hold('nitro', true), onUp: () => hold('nitro', false) },
             ]}
           />
@@ -646,17 +646,17 @@ export default function AlleyDash() {
                 {canNext ? <Button label="下一关" variant="primary" onClick={nextLevel} /> : null}
                 <Button label="返回选关" onClick={backSelect} />
               </div>
-            ) : <p style={{ color: theme.text.secondary, fontSize: 14 }}>W 加速，S 制动，A/D 转向，空格或 Shift 腰移，J 或 N 加速喷射。P 暂停，R 重试。建议横屏。</p>}
+            ) : <p style={{ color: theme.text.secondary, fontSize: 14 }}>W 加速，S 制动，A/D 转向，空格或 Shift 漂移，J 或 N 加速喷射。P 暂停，R 重试。建议横屏。</p>}
           </>
         }
-        help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>建议横屏。方向键或 WASD：上加速、下制动、左右转向。空格 / Shift 按住腰移过弯，松开有短暂加速（有冷却）。J / N 加速喷射。靠近等候的客人会自动上车，送到目的地自动下车；送得越快小费越多。近程、远程、加急时限与报酬不同。撞上来往车辆会减速并罚时。达到目标金额且剩余时间不少于本关要求为三星，达到定额为两星，只送到过客人但未达定额为一星且不算通关。P 暂停 · R 重试 · Esc 退出全屏。切到后台会自动暂停并松开按键。</p>}
+        help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>建议横屏。方向键或 WASD：上加速、下制动、左右转向。空格 / Shift 按住漂移过弯，松开有短暂加速（有冷却）。J / N 加速喷射。靠近等候的客人会自动上车，送到目的地自动下车；送得越快小费越多。近程、远程、加急时限与报酬不同。撞上来往车辆会减速并罚时。达到目标金额且剩余时间不少于本关要求为三星，达到定额为两星，只送到过客人但未达定额为一星且不算通关。P 暂停 · R 重试 · Esc 退出全屏。切到后台会自动暂停并松开按键。</p>}
       >
         <canvas
           ref={canvas}
           width={CW}
           height={CH}
           tabIndex={0}
-          aria-label="街巷快送游戏区：方向键转向加速，空格腰移，J 加速，P 暂停，R 重试"
+          aria-label="疯狂出租车游戏区：方向键转向加速，空格漂移，J 加速，P 暂停，R 重试"
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus } : { width: '100%', maxWidth: CW, height: 'auto', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus }}
         />
       </ImmersiveFrame>

@@ -1,4 +1,4 @@
-/** 冰火双人：同屏合作，火怕水、冰怕熔岩，机关与出口。 */
+/** 森林冰火人：同屏合作，火怕水、冰怕熔岩，机关与出口。 */
 import { applyLevelClear, loadLevelSave, writeLevelSave, type LevelSave, type StorageLike } from './progressSave';
 
 export const IF_SAVE_KEY = 'ice-fire-pair-save';

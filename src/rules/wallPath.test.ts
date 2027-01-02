@@ -6,7 +6,7 @@ import {
 
 const key = (p: { r: number; c: number }) => p.r + ',' + p.c;
 
-describe('拦路棋', () => {
+describe('步步为营', () => {
   it('开局位置与各 10 面墙', () => {
     const s = createWallPath();
     expect(s.pawns).toEqual([{ r: 8, c: 4 }, { r: 0, c: 4 }]);

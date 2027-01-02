@@ -3,7 +3,7 @@ import {
   createMiniSports, lightReact, pressReact, rollHighLow, startEvent, startStopper, stopStopper,
 } from './miniSports';
 
-describe('迷你运动会', () => {
+describe('胡闹运动会', () => {
   it('三项目乱序，支持人机与同机', () => {
     const s = createMiniSports('hotseat', 3, 10);
     expect(s.players).toHaveLength(3);

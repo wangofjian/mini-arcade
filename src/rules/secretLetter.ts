@@ -1,4 +1,4 @@
-/** 密信推理：情书思路的简化。数字牌带效果，先获得若干密信标记者胜。 */
+/** 情书：情书思路的简化。数字牌带效果，先获得若干密信标记者胜。 */
 
 export type SlMode = 'ai' | 'pass';
 export type SlPhase = 'handoff' | 'turn' | 'chooseTarget' | 'guess' | 'over';

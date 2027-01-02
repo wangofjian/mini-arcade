@@ -78,7 +78,7 @@ export default function IceFirePair() {
     sync();
   };
   return (
-    <Page title="冰火双人" summary="同屏合作：冰怕熔岩，火怕水。一起开机关到出口。" width="wide" lang="zh-Hans">
+    <Page title="森林冰火人" summary="同屏合作：冰怕熔岩，火怕水。一起开机关到出口。" width="wide" lang="zh-Hans">
       <ImmersiveFrame layout="banded" stageRef={stageRef} focusRef={canvas}
         intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。冰用 WASD，火用方向键。手机上两套按钮。</p>}
         hudStats={<><span>关 {level + 1}</span><span>{hud.phase}</span></>}
@@ -105,7 +105,7 @@ export default function IceFirePair() {
         </>}
         help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>两套触控 · 关卡进度保存在本机</p>}
       >
-        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="冰火双人"
+        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="森林冰火人"
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default } : { width: '100%', maxWidth: CW, height: 'auto', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default }} />
       </ImmersiveFrame>
     </Page>

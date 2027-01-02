@@ -1,4 +1,4 @@
-/** 挂钩淘金：钩子摆动抓取金块石头，限时达标；关间可用金币买道具。 */
+/** 黄金矿工：钩子摆动抓取金块石头，限时达标；关间可用金币买道具。 */
 import { applyLevelClear, loadLevelSave, writeLevelSave, type LevelSave, type StorageLike } from './progressSave';
 
 export const HG_SAVE_KEY = 'hook-gold-save';

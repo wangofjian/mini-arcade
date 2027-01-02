@@ -27,7 +27,7 @@ export const NINE_SAVE_KEYS = {
 
 const FRUITS = ['apple', 'banana', 'grape', 'berry', 'pear'] as const;
 
-// ---------------- 抢铃配对 ----------------
+// ---------------- 德国心脏病 ----------------
 
 export type BellSave = { state: BellState; mode: 'ai' | 'hotseat'; humans: number };
 
@@ -49,7 +49,7 @@ export function validateBellSave(data: unknown): BellSave | null {
   return { state: s as unknown as BellState, mode: data.mode, humans: data.humans };
 }
 
-// ---------------- 移牌对弈 ----------------
+// ---------------- 角斗士棋 ----------------
 
 export type MoveCardsSave = { state: McState; history: McState[]; mode: 'ai' | 'two'; level: 'easy' | 'medium' };
 
@@ -129,7 +129,7 @@ export function validateShogiSave(data: unknown): ShogiSave | null {
   return { state: data.state, history, mode: data.mode, level: data.level, human: data.human };
 }
 
-// ---------------- 迷你运动会 ----------------
+// ---------------- 胡闹运动会 ----------------
 
 export type MiniSportsSave = { state: MsState; mode: 'ai' | 'hotseat'; humans: number };
 
@@ -179,7 +179,7 @@ export function normalizeMiniSportsAfterRestore(s: MsState): MsState {
   return next;
 }
 
-// ---------------- 传手机发身份 ----------------
+// ---------------- 狼人杀 ----------------
 
 const ROLE_IDS: RoleId[] = ['villager', 'wolf', 'seer', 'guard', 'witch', 'hunter'];
 
@@ -230,7 +230,7 @@ export function hideRoleOnRestore(s: RolePassState): RolePassState {
   };
 }
 
-// ---------------- 词语暗号 ----------------
+// ---------------- 行动代号 ----------------
 
 export type WordCodeSave = { state: WordCodeState | null; starter: 'red' | 'blue' };
 
@@ -251,7 +251,7 @@ export function validateWordCodeSave(data: unknown): WordCodeSave | null {
   return { state: s as unknown as WordCodeState, starter: data.starter };
 }
 
-// ---------------- 质疑出牌 ----------------
+// ---------------- 骗子酒馆 ----------------
 
 export type BluffSave = { state: BpState; mode: 'ai' | 'pass'; humans: number };
 
@@ -283,7 +283,7 @@ export function hideBluffOnRestore(s: BpState): BpState {
   return { ...s, phase: 'handoff', message: '已恢复本局。请把手机交给 ' + s.players[s.turn].name + '，再点「查看手牌」。' };
 }
 
-// ---------------- 密信推理 ----------------
+// ---------------- 情书 ----------------
 
 export type SecretLetterSave = { state: SlState; mode: 'ai' | 'pass'; humans: number };
 

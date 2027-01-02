@@ -31,7 +31,7 @@ function memStorage() {
   };
 }
 
-describe('六角拓荒（hexSettlers）规则', () => {
+describe('卡坦岛（hexSettlers）规则', () => {
   it('7 块六角岛屿拓扑精确为 24 顶点、30 条边', () => {
     expect(HS_TOPOLOGY.hexBase).toHaveLength(7);
     expect(HS_TOPOLOGY.vertices).toHaveLength(24);

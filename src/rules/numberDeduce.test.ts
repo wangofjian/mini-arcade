@@ -11,7 +11,7 @@ function rig(hands: [NdCard[], NdCard[]], drawn: NdCard | null = null): NdState 
   return { ...s, phase: 'guess', turn: 0, players: [{ hand: hands[0], drawn }, { hand: hands[1], drawn: null }] };
 }
 
-describe('数字推理', () => {
+describe('达芬奇密码', () => {
   it('牌堆 26 张，双方各 4 张且按顺序排好', () => {
     expect(buildDeck()).toHaveLength(26);
     const s = autoPlaceJokers(createDeduce('ai', 9));

@@ -319,7 +319,7 @@ export default function AshShed() {
       ctx.fillStyle = '#efe8dc';
       ctx.font = 'bold 32px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('灰棚交火', CW / 2, 52);
+      ctx.fillText('反恐精英', CW / 2, 52);
       ctx.font = '15px sans-serif';
       ctx.fillStyle = '#c8bda8';
       ctx.fillText(AS_OUR_NAME + ' · 一摇杆移动，一摇杆瞄准射击。建议横屏。', CW / 2, 84);
@@ -635,7 +635,7 @@ export default function AshShed() {
   const canNext = ended && hud.stars >= 2 && hud.level < AS_LEVEL_COUNT && hud.level + 1 <= hud.save.unlocked;
 
   return (
-    <Page title="灰棚交火" width="wide" lang="zh-Hans" summary="俯视双摇杆枪战。一边移动一边瞄准射击，利用货垛作掩护，清点或撤离栈口。">
+    <Page title="反恐精英" width="wide" lang="zh-Hans" summary="俯视双摇杆枪战。一边移动一边瞄准射击，利用货垛作掩护，清点或撤离栈口。">
       <ImmersiveFrame
         layout="overlay"
         stageRef={stageRef}
@@ -690,7 +690,7 @@ export default function AshShed() {
           width={CW}
           height={CH}
           tabIndex={0}
-          aria-label="灰棚交火游戏区：WASD 移动，鼠标瞄准射击，P 暂停，R 重试"
+          aria-label="反恐精英游戏区：WASD 移动，鼠标瞄准射击，P 暂停，R 重试"
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus } : { width: '100%', maxWidth: CW, height: 'auto', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus }}
         />
       </ImmersiveFrame>

@@ -287,10 +287,10 @@ export default function CurveSprint() {
       ctx.fillStyle = '#f4fff8';
       ctx.font = 'bold 32px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('弯道冲刺', CW / 2, 52);
+      ctx.fillText('跑跑卡丁车', CW / 2, 52);
       ctx.font = '15px sans-serif';
       ctx.fillStyle = '#c9e6d4';
-      ctx.fillText('俯视短道竞速。腰移过弯，氮气冲直线。建议横屏。', CW / 2, 84);
+      ctx.fillText('俯视短道竞速。漂移过弯，氮气冲直线。建议横屏。', CW / 2, 84);
       CS_LEVELS.forEach((lv, i) => {
         const col = i % 4, row = Math.floor(i / 4);
         const x = 40 + col * 230, y = 110 + row * 110;
@@ -412,7 +412,7 @@ export default function CurveSprint() {
       ctx.fillStyle = '#f4fff8';
       ctx.font = '11px sans-serif';
       ctx.fillText('氮气', 20, CH - 40);
-      ctx.fillText(p.item === 'oil' ? '机油 F' : p.item === 'shield' ? '护盾 F' : p.drifting ? '腰移中' : '', 150, CH - 28);
+      ctx.fillText(p.item === 'oil' ? '机油 F' : p.item === 'shield' ? '护盾 F' : p.drifting ? '漂移中' : '', 150, CH - 28);
 
       if (m.phase === 'countdown') {
         ctx.fillStyle = '#0e1a14aa';
@@ -487,12 +487,12 @@ export default function CurveSprint() {
   const ended = hud.phase === 'won' || hud.phase === 'lost';
 
   return (
-    <Page title="弯道冲刺" width="wide" lang="zh-Hans" summary="俯视短道赛车。过弯腰移，直线氮气，和几辆简单对手比完圈名次。">
+    <Page title="跑跑卡丁车" width="wide" lang="zh-Hans" summary="俯视短道赛车。过弯漂移，直线氮气，和几辆简单对手比完圈名次。">
       <ImmersiveFrame
         layout="overlay"
         stageRef={stageRef}
         focusRef={canvas}
-        intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」，建议横屏。十字键转向与加速/制动，右侧按住「漂」腰移、松开有短加速，「氮」喷氮气。第一且在目标时间内为三星。</p>}
+        intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」，建议横屏。十字键转向与加速/制动，右侧按住「漂」漂移、松开有短加速，「氮」喷氮气。第一且在目标时间内为三星。</p>}
         hudStats={playing ? (<><span>{hud.levelName}</span><span>{placeText(hud.place)}</span><span>{hud.lap}/{hud.laps} 圈</span><span>{hud.time.toFixed(1)}s / {hud.par}s</span><span>{hud.paused ? '已暂停' : hud.phase === 'won' ? '冲线' : hud.phase === 'countdown' ? '倒计时' : '比赛中'}</span></>) : <span>选择关卡</span>}
         hudActions={playing ? (<><Button label={hud.paused ? '继续' : '暂停'} onClick={togglePause} disabled={ended} /><Button label="重试" onClick={retry} />{hud.phase === 'won' ? <Button label="下一关" variant="primary" onClick={nextLevel} /> : null}<Button label="选关" onClick={() => { screen.current = 'select'; match.current = null; clearInput(); sync(); }} /></>) : null}
         hudMsg={playing ? <span>{hud.message}</span> : null}
@@ -505,7 +505,7 @@ export default function CurveSprint() {
               down: { mode: 'hold', onDown: () => hold('brake', true), onUp: () => hold('brake', false), ariaLabel: '制动' },
             }}
             actions={[
-              { label: '漂', ariaLabel: '腰移', onDown: () => hold('drift', true), onUp: () => hold('drift', false) },
+              { label: '漂', ariaLabel: '漂移', onDown: () => hold('drift', true), onUp: () => hold('drift', false) },
               { label: '氮', ariaLabel: '氮气', onDown: () => hold('nitro', true), onUp: () => hold('nitro', false) },
               { label: '道', ariaLabel: '使用道具', onDown: () => hold('item', true), onUp: () => hold('item', false) },
             ]}
@@ -528,17 +528,17 @@ export default function CurveSprint() {
                 {hud.phase === 'won' ? <Button label="下一关" variant="primary" onClick={nextLevel} /> : null}
                 <Button label="返回选关" onClick={() => { screen.current = 'select'; match.current = null; clearInput(); sync(); }} />
               </div>
-            ) : <p style={{ color: theme.text.secondary, fontSize: 14 }}>W 加速，S 制动，A/D 转向，空格或 Shift 腰移，J 或 N 氮气，F 使用道具。P 暂停，R 重试。建议横屏。</p>}
+            ) : <p style={{ color: theme.text.secondary, fontSize: 14 }}>W 加速，S 制动，A/D 转向，空格或 Shift 漂移，J 或 N 氮气，F 使用道具。P 暂停，R 重试。建议横屏。</p>}
           </>
         }
-        help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>建议横屏。方向键或 WASD：上加速、下制动、左右转向。空格 / Shift 按住腰移过弯，松开有短暂加速（有冷却，不能无限叠）。J / N 氮气，F 丢机油或开护盾。出界会减速，撞护栏会弹回赛道。第一且不超过目标时间为三星，第一但超时两星，完赛一星。P 暂停 · R 重试 · Esc 退出全屏。切到后台会自动暂停并松开按键。</p>}
+        help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>建议横屏。方向键或 WASD：上加速、下制动、左右转向。空格 / Shift 按住漂移过弯，松开有短暂加速（有冷却，不能无限叠）。J / N 氮气，F 丢机油或开护盾。出界会减速，撞护栏会弹回赛道。第一且不超过目标时间为三星，第一但超时两星，完赛一星。P 暂停 · R 重试 · Esc 退出全屏。切到后台会自动暂停并松开按键。</p>}
       >
         <canvas
           ref={canvas}
           width={CW}
           height={CH}
           tabIndex={0}
-          aria-label="弯道冲刺游戏区：方向键转向加速，空格腰移，J 氮气，P 暂停，R 重试"
+          aria-label="跑跑卡丁车游戏区：方向键转向加速，空格漂移，J 氮气，P 暂停，R 重试"
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus } : { width: '100%', maxWidth: CW, height: 'auto', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus }}
         />
       </ImmersiveFrame>

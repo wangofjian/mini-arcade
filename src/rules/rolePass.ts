@@ -1,4 +1,4 @@
-/** 传手机发身份：一夜狼 / 狼人杀思路的离线发身份与流程助手。不做实时语音。 */
+/** 狼人杀：一夜狼 / 狼人杀思路的离线发身份与流程助手。不做实时语音。 */
 
 export type RoleId = 'villager' | 'wolf' | 'seer' | 'guard' | 'witch' | 'hunter';
 export type RolePhase = 'setup' | 'handoff' | 'reveal' | 'night' | 'day' | 'vote' | 'over';

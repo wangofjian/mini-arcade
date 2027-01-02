@@ -100,7 +100,7 @@ export default function CityTycoon() {
 
   return (
     <Page
-      title="环城地产"
+      title="大富翁"
       width="wide"
       lang="zh-Hans"
       summary="20 格环形地产策略：掷双骰购地加盖、收租避险，资产达标或对手破产获胜。"
@@ -129,12 +129,12 @@ export default function CityTycoon() {
           <svg
             viewBox={`0 0 ${BOARD_SIZE} ${BOARD_SIZE}`}
             style={{ width: '100%', height: 'auto', display: 'block', background: '#f8fafc', borderRadius: 10, border: '1px solid #cbd5e1' }}
-            aria-label="环城地产棋盘"
+            aria-label="大富翁棋盘"
           >
             {/* 中央信息面板 */}
             <rect x={PAD + CELL + 4} y={PAD + CELL + 4} width={CELL * 4 - 8} height={CELL * 4 - 8} rx={10} fill="#ffffff" stroke="#e2e8f0" />
             <text x={BOARD_SIZE / 2} y={108} textAnchor="middle" fontSize="14" fontWeight="700" fill="#0f172a">
-              环城地产
+              大富翁
             </text>
             <text x={BOARD_SIZE / 2} y={132} textAnchor="middle" fontSize="12" fill="#475569">
               {s.winner !== null ? s.winReason.slice(0, 18) : `第 ${s.round} 轮 · ${me.name} 行动`}

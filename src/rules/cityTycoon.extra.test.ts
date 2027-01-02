@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCityTycoon, mortgageProperty, resolveDecision, bidAuction } from './cityTycoon';
 
-describe('环城地产加深', () => {
+describe('大富翁加深', () => {
   it('放弃购买进入拍卖，抵押可获得现金', () => {
     let s = createCityTycoon('ai', 2, 0);
     // force decide buy

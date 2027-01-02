@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createSgLevel, sgToggleAt, startSg, stepSg } from './sleepwalkGuide';
 
-describe('梦游引路', () => {
+describe('梦游先生', () => {
   it('直线关可走到终点', () => {
     let s = startSg(createSgLevel(0));
     for (let i = 0; i < 20 && s.phase === 'run'; i++) s = stepSg(s);

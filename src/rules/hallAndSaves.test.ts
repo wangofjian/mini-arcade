@@ -32,7 +32,7 @@ describe('大厅搜索收藏最近', () => {
   it('搜索按名称匹配，可与分类无关地过滤', () => {
     expect(matchesQuery({ slug: 'shogi', title: '将棋' }, '将')).toBe(true);
     expect(matchesQuery({ slug: 'shogi', title: '将棋' }, '数字')).toBe(false);
-    expect(matchesQuery({ slug: 'number-meld', title: '数字组牌' }, '  ')).toBe(true);
+    expect(matchesQuery({ slug: 'number-meld', title: '拉密' }, '  ')).toBe(true);
   });
   it('收藏切换与持久化，损坏数据回退为空', () => {
     const st = memStorage();
@@ -109,7 +109,7 @@ describe('九款对局存档', () => {
     expect(hideSecretOnRestore(sl).phase).toBe('handoff');
   });
 
-  it('迷你运动会恢复时重置进行中的计时', () => {
+  it('胡闹运动会恢复时重置进行中的计时', () => {
     const s = startEvent(createMiniSports('hotseat', 2, 2));
     const n = normalizeMiniSportsAfterRestore({ ...s, react: s.react ? { ...s.react, lit: true, startedAt: 12345 } : s.react });
     if (n.react) {

@@ -1,4 +1,4 @@
-/** 战术草稿：排阵与指令影响简化比赛模拟（上帝视角回放，虚构球员与联赛）。 */
+/** 足球经理：排阵与指令影响简化比赛模拟（上帝视角回放，虚构球员与联赛）。 */
 
 import { parseLevelSave, type LevelSave } from './progressSave';
 

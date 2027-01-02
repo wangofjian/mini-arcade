@@ -24,7 +24,7 @@ function memStorage() {
   };
 }
 
-describe('宝石工坊（gemCraft）规则', () => {
+describe('璀璨宝石（gemCraft）规则', () => {
   it('按人数初始化筹码库、三阶翻出 4 张与贵族数', () => {
     const s2 = createGemCraft('ai', 2, 11);
     expect(s2.bank.red).toBe(4);

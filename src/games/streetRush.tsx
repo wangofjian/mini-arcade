@@ -213,7 +213,7 @@ export default function StreetRush() {
       ctx.fillStyle = '#f0e6d8';
       ctx.font = 'bold 32px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('街区突围', CW / 2, 58);
+      ctx.fillText('上海滩', CW / 2, 58);
       ctx.font = '15px sans-serif';
       ctx.fillStyle = '#c8b8a8';
       ctx.fillText('镜头分段推进，瞄准预警后开火。虚构夜色街区。', CW / 2, 88);
@@ -348,7 +348,7 @@ export default function StreetRush() {
         ctx.fillStyle = '#f0e6d8';
         ctx.font = 'bold 32px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(m.phase === 'won' ? '街区突围成功' : '你被击退了', CW / 2, 210);
+        ctx.fillText(m.phase === 'won' ? '突围成功' : '你被击退了', CW / 2, 210);
         ctx.font = '18px sans-serif';
         ctx.fillText(m.phase === 'won' ? '★'.repeat(m.stars) + '  生命 ' + m.hp + '  得分 ' + m.score : '观察预警再开火，注意换弹', CW / 2, 254);
       }
@@ -402,7 +402,7 @@ export default function StreetRush() {
   const ended = hud.phase === 'won' || hud.phase === 'lost';
 
   return (
-    <Page title="街区突围" width="wide" lang="zh-Hans" summary="镜头分段推进，瞄准预警中的对手开火。虚构夜色街区，不涉及真实历史。">
+    <Page title="上海滩" width="wide" lang="zh-Hans" summary="镜头分段推进，瞄准预警中的对手开火。虚构夜色街区，不涉及真实历史。">
       <ImmersiveFrame
         layout="banded"
         stageRef={stageRef}
@@ -433,7 +433,7 @@ export default function StreetRush() {
         }
         help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>点或轻触射击，拖动移动准星。右下角或 R 换弹；空格 / J 开火；方向键或 WASD 移动准星。黄色圈是预警，红标是优先目标，持盾者缩回时打不中。P 暂停 · Esc 退出全屏。切到后台会自动暂停。</p>}
       >
-        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="街区突围游戏区：点画面射击，R 换弹，P 暂停" style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus } : { width: '100%', maxWidth: CW, height: 'auto', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus }} />
+        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="上海滩游戏区：点画面射击，R 换弹，P 暂停" style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus } : { width: '100%', maxWidth: CW, height: 'auto', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus }} />
       </ImmersiveFrame>
     </Page>
   );

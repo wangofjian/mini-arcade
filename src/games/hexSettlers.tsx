@@ -157,7 +157,7 @@ export default function HexSettlers() {
 
   return (
     <Page
-      title="六角拓荒"
+      title="卡坦岛"
       width="wide"
       lang="zh-Hans"
       summary="7 块六角岛屿资源拓荒：掷双骰产资源、修路建村升城、争最长道路，率先达 8 分获胜。"
@@ -187,7 +187,7 @@ export default function HexSettlers() {
           <svg
             viewBox="0 0 360 340"
             style={{ width: '100%', height: 'auto', display: 'block', background: '#dbeafe', borderRadius: 12, border: '1px solid #93c5fd' }}
-            aria-label="六角拓荒岛屿棋盘"
+            aria-label="卡坦岛棋盘"
           >
             {/* 7 块六角地形 */}
             {s.hexes.map((hex) => {

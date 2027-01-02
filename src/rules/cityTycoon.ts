@@ -1,4 +1,4 @@
-/** 环城地产（大富翁思路的紧凑 20 格原创桌游）纯规则模块。 */
+/** 大富翁（大富翁思路的紧凑 20 格原创桌游）纯规则模块。 */
 
 import { isArr, isBool, isInt, isObj, isStr, isStrArr, oneOf } from './matchSave';
 

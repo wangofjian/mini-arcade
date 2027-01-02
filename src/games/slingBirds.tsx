@@ -368,7 +368,7 @@ export default function SlingBirds() {
         ctx.fillStyle = '#1b2b34';
         ctx.font = 'bold 34px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('弹弓飞鸟', CW / 2, 52);
+        ctx.fillText('愤怒的小鸟', CW / 2, 52);
         ctx.font = '15px sans-serif';
         ctx.fillStyle = '#37474f';
         ctx.fillText('拉弓弹射，打落堡垒里的圆耳兽。飞行中点一下发动技能。', CW / 2, 82);
@@ -477,7 +477,7 @@ export default function SlingBirds() {
   }, [screen]);
 
   return (
-    <Page title="弹弓飞鸟" summary="拉弓弹射，飞行中发动技能打落堡垒圆耳兽。" width="wide" lang="zh-Hans">
+    <Page title="愤怒的小鸟" summary="拉弓弹射，飞行中发动技能打落堡垒圆耳兽。" width="wide" lang="zh-Hans">
       <ImmersiveFrame layout="banded" stageRef={stageRef} focusRef={canvas}
         intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。迅羽、分羽、冲羽、爆羽各有技能；进度保存在本机。</p>}
         hudStats={<><span>{hud.birdLabel || '选关'}</span><span>{hud.phase}</span></>}
@@ -495,7 +495,7 @@ export default function SlingBirds() {
         </>}
         help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>拖动拉弓松手发射 · 飞行中点画面发动技能 · 进度保存在本机</p>}
       >
-        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="弹弓飞鸟"
+        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="愤怒的小鸟"
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default } : { width: '100%', maxWidth: 960, height: 'auto', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default }} />
       </ImmersiveFrame>
     </Page>

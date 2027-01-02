@@ -1,4 +1,4 @@
-/** 迷你运动会：若干超短派对小项目合集，同机 2–4 人或单人对电脑累计总分。 */
+/** 胡闹运动会：若干超短派对小项目合集，同机 2–4 人或单人对电脑累计总分。 */
 
 export type MsMode = 'ai' | 'hotseat';
 export type MsEventId = 'react' | 'highlow' | 'stopper';

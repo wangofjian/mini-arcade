@@ -1,4 +1,4 @@
-/** 词语暗号：行动代号思路的同机传手机版。5×5 词板，红蓝队长给线索，队员猜词。 */
+/** 行动代号：行动代号思路的同机传手机版。5×5 词板，红蓝队长给线索，队员猜词。 */
 
 export type Camp = 'red' | 'blue' | 'neutral' | 'assassin';
 export type CodePhase = 'setup' | 'captain' | 'guess' | 'over';

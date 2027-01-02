@@ -1,4 +1,4 @@
-/** 火柴格斗：横版近战，打倒一波波敌人过关。 */
+/** 闪客快打：横版近战，打倒一波波敌人过关。 */
 import { applyLevelClear, loadLevelSave, writeLevelSave, type LevelSave, type StorageLike } from './progressSave';
 
 export const SB_SAVE_KEY = 'stick-brawl-save';

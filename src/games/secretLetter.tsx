@@ -60,8 +60,8 @@ export default function SecretLetter() {
   const me = s.players[s.turn];
 
   return (
-    <Page title="密信推理" width="wide" lang="zh-Hans"
-      summary="情书思路简化：数字牌带效果，先集齐密信标记者胜。同机传手机或人机。效果文案原创。">
+    <Page title="情书" width="wide" lang="zh-Hans"
+      summary="简化情书：数字牌带效果，先集齐密信标记者胜。同机传手机或人机。">
       <ImmersiveFrame layout="banded" scrollStage
         intro={<Text>手机可点「全屏游玩」。传手机查看时注意遮挡。侍女可提供保护；打出公主会出局。</Text>}
         hudStats={<span>{s.winner !== null ? s.players[s.winner].name + ' 获胜' : '第 ' + s.round + ' 轮 · ' + s.players.map((p) => p.name + p.tokens).join(' / ')}</span>}

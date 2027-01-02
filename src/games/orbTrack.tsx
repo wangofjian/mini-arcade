@@ -88,7 +88,7 @@ export default function OrbTrack() {
     sync();
   };
   return (
-    <Page title="彩珠轨道" summary="发射彩珠，三个同色消除，别让珠子滚进洞。" width="wide" lang="zh-Hans">
+    <Page title="祖玛" summary="发射彩珠，三个同色消除，别让珠子滚进洞。" width="wide" lang="zh-Hans">
       <ImmersiveFrame layout="banded" stageRef={stageRef} focusRef={canvas}
         intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。点轨道上的珠串位置插入当前颜色。</p>}
         hudStats={<><span>得分 {hud.score}</span><span>最佳 {hud.best}</span></>}
@@ -101,7 +101,7 @@ export default function OrbTrack() {
         </div>}
         help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>点珠串插入 · 最高分保存在本机</p>}
       >
-        <canvas ref={canvas} width={W} height={H} tabIndex={0} aria-label="彩珠轨道"
+        <canvas ref={canvas} width={W} height={H} tabIndex={0} aria-label="祖玛"
           onPointerDown={(e) => { e.preventDefault(); fireAt(e.clientX, e.clientY); }}
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default } : { width: '100%', maxWidth: W, height: 'auto', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default }} />
       </ImmersiveFrame>

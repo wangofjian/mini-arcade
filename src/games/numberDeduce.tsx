@@ -112,7 +112,7 @@ export default function NumberDeduce() {
   );
 
   return (
-    <Page title="数字推理" width="wide" lang="zh-Hans" summary="黑白两色数字牌 0–11 加任意牌：看自己的牌，猜对方立着的牌。猜对可继续，猜错亮出自己刚抽的牌。人机或同机双人。">
+    <Page title="达芬奇密码" width="wide" lang="zh-Hans" summary="黑白两色数字牌 0–11 加任意牌：看自己的牌，猜对方立着的牌。猜对可继续，猜错亮出自己刚抽的牌。人机或同机双人。">
       <ImmersiveFrame layout="banded" scrollStage
         intro={<Text>手机可点「全屏游玩」。同机双人交接时请遮住屏幕。</Text>}
         hudStats={<span>{status}</span>}

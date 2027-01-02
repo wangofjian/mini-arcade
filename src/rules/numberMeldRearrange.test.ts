@@ -19,7 +19,7 @@ function setup(opts: { opened: boolean; hand: NmTile[]; table: NmTile[][] }): Nm
   return beginTurn(s);
 }
 
-describe('数字组牌拆改桌上组合', () => {
+describe('拉密拆改桌上组合', () => {
   it('开门后可拆桌上的牌并与手牌重新组合', () => {
     let s = setup({
       opened: true,

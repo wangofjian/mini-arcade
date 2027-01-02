@@ -67,7 +67,7 @@ export default function DiceStop() {
   const H = 13 * cell + 40;
 
   return (
-    <Page title="骰子停手" width="wide" lang="zh-Hans" summary="4 颗骰子两两配对，推进 2–12 列的标记；继续掷还是停手，爆掉则本回合白走。先占满 3 列顶端者胜。">
+    <Page title="欲罢不能" width="wide" lang="zh-Hans" summary="4 颗骰子两两配对，推进 2–12 列的标记；继续掷还是停手，爆掉则本回合白走。先占满 3 列顶端者胜。">
       <ImmersiveFrame layout="banded" scrollStage
         intro={<Text>手机可点「全屏游玩」。掷骰后选一种配对，再决定继续或停手。</Text>}
         hudStats={<span>{status}</span>}
@@ -89,7 +89,7 @@ export default function DiceStop() {
               </span>
             ))}
           </div>
-          <svg viewBox={'0 0 ' + W + ' ' + H} width="100%" role="img" aria-label="骰子停手的列" style={{ display: 'block', background: '#f3efe6', borderRadius: 10 }}>
+          <svg viewBox={'0 0 ' + W + ' ' + H} width="100%" role="img" aria-label="欲罢不能的列" style={{ display: 'block', background: '#f3efe6', borderRadius: 10 }}>
             {DS_COLUMNS.map((col, ci) => {
               const h = DS_HEIGHT[col];
               const x = 4 + ci * colW;

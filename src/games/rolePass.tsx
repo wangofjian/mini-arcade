@@ -46,8 +46,8 @@ export default function RolePass() {
   const controls = <Button label="回到设置" onClick={() => setS(null)} disabled={!s} />;
 
   return (
-    <Page title="传手机发身份" width="wide" lang="zh-Hans"
-      summary="一夜狼 / 狼人杀思路的离线发身份与流程助手：4–10 人，传手机看身份，法官按提示推进夜晚与白天投票。不做实时语音。">
+    <Page title="狼人杀" width="wide" lang="zh-Hans"
+      summary="狼人杀离线发身份与流程助手：4–10 人，传手机看身份，法官按提示推进夜晚与白天投票。不做实时语音。">
       <ImmersiveFrame layout="banded" scrollStage
         intro={<Text>手机可点「全屏游玩」。查看身份时请只让当前玩家看屏幕。身份与流程文案为原创称呼。</Text>}
         hudStats={<span>{s ? (s.phase === 'over' ? '本局结束' : '第 ' + s.day + ' 天 · 存活 ' + aliveCount(s) + ' 人') : '设置人数与身份'}</span>}

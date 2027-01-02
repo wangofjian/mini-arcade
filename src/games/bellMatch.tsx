@@ -48,8 +48,8 @@ export default function BellMatch() {
   );
 
   return (
-    <Page title="抢铃配对" width="wide" lang="zh-Hans"
-      summary="德国心脏病思路：翻水果牌，某种水果总数恰好为 5 时抢铃。抢对加分，抢错扣分。电脑有反应延迟。">
+    <Page title="德国心脏病" width="wide" lang="zh-Hans"
+      summary="翻水果牌，某种水果总数恰好为 5 时抢铃。抢对加分，抢错扣分。电脑有反应延迟。">
       <ImmersiveFrame layout="banded" scrollStage
         intro={<Text>手机可点「全屏游玩」。同机多人时每人点自己的抢铃按钮。归入棋牌分类（这是一款游戏，不是记分工具）。</Text>}
         hudStats={<span>{s.phase === 'over' ? '结束' : '翻牌 ' + s.flips} · {s.players.map((p) => p.name + p.score).join(' / ')}</span>}

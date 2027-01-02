@@ -127,8 +127,8 @@ export default function NumberMeld() {
     .filter(([m, i]) => s.table[m]?.[i]);
 
   return (
-    <Page title="数字组牌" width="wide" lang="zh-Hans"
-      summary={'拉密思路简化：四色 1–13 各两张加百搭。同色顺子或同数异色至少 3 张。首次出门 ' + INITIAL_THRESHOLD + ' 点。先出完者胜。'}>
+    <Page title="拉密" width="wide" lang="zh-Hans"
+      summary={'简化拉密：四色 1–13 各两张加百搭。同色顺子或同数异色至少 3 张。首次出门 ' + INITIAL_THRESHOLD + ' 点。先出完者胜。'}>
       <ImmersiveFrame layout="banded" scrollStage
         intro={<Text>手机可点「全屏游玩」。提示只建议不代出。本回合改动可撤销，确认后才换手。开门后可拆改桌上组合。对局自动保存在本机，刷新或离开后可继续。</Text>}
         hudStats={<span>{s.winner !== null ? s.players[s.winner].name + ' 获胜' : s.players[s.turn].name + (s.players[s.turn].opened ? '（已开门）' : '（未开门）')}</span>}

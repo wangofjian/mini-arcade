@@ -16,7 +16,7 @@ import {
   tickSr,
 } from './streetRush';
 
-describe('街区突围规则', () => {
+describe('上海滩规则', () => {
   it('八关分段场景不同，且都有敌人', () => {
     expect(SR_LEVELS).toHaveLength(SR_LEVEL_COUNT);
     const backs = new Set(SR_LEVELS.flatMap((l) => l.segments.map((s) => s.backdrop)));

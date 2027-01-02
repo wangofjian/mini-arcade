@@ -1,4 +1,4 @@
-/** 花色出牌：跟色或跟点，简化跳过 / 转向 / 加摸。人机或同机双人。文案不用商标名。 */
+/** UNO：跟色或跟点，简化跳过 / 转向 / 加摸。人机或同机双人。 */
 
 export type Hue = 'red' | 'amber' | 'teal' | 'violet';
 export type Kind = 'num' | 'skip' | 'reverse' | 'draw' | 'wild';

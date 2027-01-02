@@ -374,7 +374,7 @@ export default function TacticSketch() {
       ctx.font = 'bold 32px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
-      ctx.fillText('战术草稿', CW / 2, 54);
+      ctx.fillText('足球经理', CW / 2, 54);
       ctx.font = '15px sans-serif';
       ctx.fillStyle = '#b4cfc2';
       ctx.fillText('为青禾联排出阵型、定下指令，再看简化比赛如何被这些安排带出来。虚构联赛与球员。', CW / 2, 82);
@@ -607,7 +607,7 @@ export default function TacticSketch() {
   const canNext = ended && hud.stars >= 1 && hud.level < TS_LEVEL_COUNT && hud.level + 1 <= hud.save.unlocked;
 
   return (
-    <Page title="战术草稿" width="wide" lang="zh-Hans" summary="排出阵型、定下战术指令，再看上帝视角的简化比赛如何被这些安排带出来。虚构球员与联赛。">
+    <Page title="足球经理" width="wide" lang="zh-Hans" summary="排出阵型、定下战术指令，再看上帝视角的简化比赛如何被这些安排带出来。虚构球员与联赛。">
       <ImmersiveFrame
         layout="banded"
         stageRef={stageRef}
@@ -694,7 +694,7 @@ export default function TacticSketch() {
           width={CW}
           height={CH}
           tabIndex={0}
-          aria-label="战术草稿游戏区：点选阵型与指令后开赛，P 暂停，R 重试"
+          aria-label="足球经理游戏区：点选阵型与指令后开赛，P 暂停，R 重试"
           style={
             immersive
               ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus }

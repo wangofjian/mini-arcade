@@ -389,7 +389,7 @@ export default function SlopeCamp() {
       ctx.fillStyle = '#eef6ee';
       ctx.font = 'bold 32px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('坡地争营', CW / 2, 52);
+      ctx.fillText('红色警戒', CW / 2, 52);
       ctx.font = '15px sans-serif';
       ctx.fillStyle = '#c5dcc8';
       ctx.fillText(MP_OUR_NAME + ' 对阵 ' + MP_THEIR_NAME + ' · 收粮、建营、整队推掉对面大营。建议横屏。', CW / 2, 84);
@@ -743,7 +743,7 @@ export default function SlopeCamp() {
   const canNext = ended && hud.stars >= 2 && hud.level < MP_LEVEL_COUNT && hud.level + 1 <= hud.save.unlocked;
 
   return (
-    <Page title="坡地争营" width="wide" lang="zh-Hans" summary="俯视小地图即时战略。采集粮秣、建造营寨、选中部队进攻，推毁对面的大营。">
+    <Page title="红色警戒" width="wide" lang="zh-Hans" summary="俯视小地图即时战略。采集粮秣、建造营寨、选中部队进攻，推毁对面的大营。">
       <ImmersiveFrame
         layout="overlay"
         stageRef={stageRef}
@@ -804,7 +804,7 @@ export default function SlopeCamp() {
           width={CW}
           height={CH}
           tabIndex={0}
-          aria-label="坡地争营游戏区：鼠标选中与下令，方向键平移镜头，P 暂停，R 重试"
+          aria-label="红色警戒游戏区：鼠标选中与下令，方向键平移镜头，P 暂停，R 重试"
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus } : { width: '100%', maxWidth: CW, height: 'auto', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus }}
         />
       </ImmersiveFrame>

@@ -59,11 +59,11 @@ export default function App(){
  for(const b of g.bullets){ctx.fillStyle=b.bad?'#ff977a':'#fcf1a4';ctx.fillRect(b.x-4,b.y-2,b.bad?7:12,5);}for(const s of g.sparks){ctx.fillStyle='#ffca7e';ctx.fillRect(s.x,s.y,4,4);}ctx.restore();
  ctx.fillStyle='#0a1926';ctx.fillRect(0,0,W,49);ctx.fillStyle='#e5f3e9';ctx.font='bold 16px '+theme.font.mono;ctx.fillText('JUNGLE / '+(Math.min(3,Math.floor(p.x/1900)+1))+'     SCORE '+String(g.score).padStart(6,'0'),20,30);ctx.fillText('HP '+p.hp+'   LIVES '+g.lives+(g.power>0?'   SPREAD '+Math.ceil(g.power)+'s':''),470,30);
  ctx.fillStyle='#427061';ctx.fillRect(20,445,860,4);ctx.fillStyle='#a6e2b5';ctx.fillRect(20,445,860*p.x/LENGTH,4);
- if(g.mode!=='play'){ctx.fillStyle='rgba(4,15,24,.8)';ctx.fillRect(0,49,W,H-49);ctx.textAlign='center';ctx.fillStyle='#e5f3e9';ctx.font='bold 34px '+theme.font.mono;ctx.fillText(g.mode==='ready'?'丛林突击':g.mode==='pause'?'已暂停':g.mode==='win'?'任务完成':'任务失败',W/2,205);ctx.font='17px '+theme.font.mono;ctx.fillText(g.mode==='ready'?'突破三段防线，击败装甲守卫，到达出口':g.mode==='pause'?'按 P 或点击继续':g.mode==='win'?'最终得分 '+g.score:'点击重新开始，再试一次',W/2,248);ctx.textAlign='left';}};
+ if(g.mode!=='play'){ctx.fillStyle='rgba(4,15,24,.8)';ctx.fillRect(0,49,W,H-49);ctx.textAlign='center';ctx.fillStyle='#e5f3e9';ctx.font='bold 34px '+theme.font.mono;ctx.fillText(g.mode==='ready'?'魂斗罗':g.mode==='pause'?'已暂停':g.mode==='win'?'任务完成':'任务失败',W/2,205);ctx.font='17px '+theme.font.mono;ctx.fillText(g.mode==='ready'?'突破三段防线，击败装甲守卫，到达出口':g.mode==='pause'?'按 P 或点击继续':g.mode==='win'?'最终得分 '+g.score:'点击重新开始，再试一次',W/2,248);ctx.textAlign='left';}};
  const loop=(t:number)=>{const dt=Math.min((t-last)/1000||.016,.035);last=t;step(dt);render();if(t-ui>200){ui=t;const g=game.current;setHud('生命 '+g.lives+' · HP '+g.p.hp+' · 得分 '+g.score+' · 检查点 '+g.cp/1900+'/2');}raf=requestAnimationFrame(loop);};raf=requestAnimationFrame(loop);return()=>{cancelAnimationFrame(raf);node.removeEventListener('keydown',down);node.removeEventListener('keyup',up);window.removeEventListener('blur',blur);};
  },[theme.font.mono]);
  const control=(key:string,label:string)=><button key={key} aria-label={label} onPointerDown={(e:PointerEvent<HTMLButtonElement>)=>{e.preventDefault();e.currentTarget.setPointerCapture(e.nativeEvent.pointerId);keys.current[key]=true;}} onPointerUp={(e:PointerEvent<HTMLButtonElement>)=>{e.preventDefault();keys.current[key]=false;}} onPointerCancel={()=>{keys.current[key]=false;}} onLostPointerCapture={()=>{keys.current[key]=false;}} style={{background:theme.bg.subtle,color:theme.text.primary,border:'1px solid '+theme.border.default,padding:'15px 21px',fontFamily:theme.font.family,fontSize:18,touchAction:'none',userSelect:'none'}}>{label}</button>;
- return <Page title="丛林突击" summary="原创像素风横版跑跳射击 · 三段防线，一次突围。" width="wide" lang="zh-Hans">
+ return <Page title="魂斗罗" summary="经典像素风横版跑跳射击 · 三段防线，一次突围。" width="wide" lang="zh-Hans">
  <ImmersiveFrame
   layout="overlay"
   stageRef={stageRef}
@@ -93,7 +93,7 @@ export default function App(){
   padOverlayOnly
   help={<Text>全屏十字键：左右移动，上键跳跃，右侧圆形键按住连射（可同时按）。A/D 或 ←/→ 移动，Space、W 或 ↑ 跳跃，J/Z 按住连射，P 暂停，Esc 退出全屏。拾取 S 获得 15 秒散射。旗帜是检查点，并回复 HP；每条命有 3 HP，受击后短暂无敌。最后击败装甲守卫，再跑进出口通关。四条命用尽则任务失败。离开游戏画面会自动暂停；继续键盘操作前请点一下画面。</Text>}
  >
- <canvas ref={canvas} width={W} height={H} tabIndex={0} aria-label="丛林突击游戏画面，点击后使用键盘操作" onBlur={()=>{keys.current={};if(game.current.mode==='play')change('pause');}} style={immersive?{width:fit.width,height:fit.height,maxWidth:'none',display:'block',outlineColor:theme.border.focus,touchAction:'none'}:{width:'100%',display:'block',outlineColor:theme.border.focus,touchAction:'none'}}/>
+ <canvas ref={canvas} width={W} height={H} tabIndex={0} aria-label="魂斗罗游戏画面，点击后使用键盘操作" onBlur={()=>{keys.current={};if(game.current.mode==='play')change('pause');}} style={immersive?{width:fit.width,height:fit.height,maxWidth:'none',display:'block',outlineColor:theme.border.focus,touchAction:'none'}:{width:'100%',display:'block',outlineColor:theme.border.focus,touchAction:'none'}}/>
  </ImmersiveFrame>
  </Page>;
 }

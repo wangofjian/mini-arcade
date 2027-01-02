@@ -1,4 +1,4 @@
-/** 数字组牌：拉密思路简化。四色 1–13 各两张 + 百搭；首次出门 30 点；先出完手牌者胜。 */
+/** 拉密：拉密思路简化。四色 1–13 各两张 + 百搭；首次出门 30 点；先出完手牌者胜。 */
 
 export type NmColor = 'red' | 'blue' | 'yellow' | 'black';
 export const NM_COLORS: NmColor[] = ['red', 'blue', 'yellow', 'black'];

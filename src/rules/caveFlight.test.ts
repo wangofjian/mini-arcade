@@ -19,7 +19,7 @@ function mem(): StorageLike & { data: Record<string, string> } {
   };
 }
 
-describe('洞中飞行', () => {
+describe('直升机穿洞', () => {
   it('损坏存档回退，最佳分可保存', () => {
     expect(parseCfSave(null)).toBeNull();
     const m = mem();

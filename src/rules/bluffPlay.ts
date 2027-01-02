@@ -1,4 +1,4 @@
-/** 质疑出牌：骗子酒馆思路的简化。声明打出目标牌，下家相信或质疑；无饮酒，用生命值淘汰。 */
+/** 骗子酒馆：骗子酒馆思路的简化。声明打出目标牌，下家相信或质疑；无饮酒，用生命值淘汰。 */
 
 export type BpMode = 'ai' | 'pass';
 export type BpPhase = 'handoff' | 'view' | 'play' | 'react' | 'reveal' | 'over';

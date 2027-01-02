@@ -1,4 +1,4 @@
-/** 钥匙高塔：轻量魔塔，多层格子走步打怪捡钥匙上楼。 */
+/** 魔塔：轻量魔塔，多层格子走步打怪捡钥匙上楼。 */
 import { applyLevelClear, loadLevelSave, writeLevelSave, type LevelSave, type StorageLike } from './progressSave';
 
 export const KT_SAVE_KEY = 'key-tower-save';

@@ -1,4 +1,4 @@
-/** 梦游引路：角色自动前进，点机关改变路线安全到家。 */
+/** 梦游先生：角色自动前进，点机关改变路线安全到家。 */
 import { applyLevelClear, loadLevelSave, writeLevelSave, type LevelSave, type StorageLike } from './progressSave';
 
 export const SG_SAVE_KEY = 'sleepwalk-guide-save';

@@ -96,7 +96,7 @@ export default function MoveCards() {
   );
 
   return (
-    <Page title="移牌对弈" width="wide" lang="zh-Hans"
+    <Page title="角斗士棋" width="wide" lang="zh-Hans"
       summary="5×5 招式牌移动棋：各 1 主将 + 4 弟子。走出招式后与中间牌交换。吃主将或主将抵达对方主阵即胜。">
       <ImmersiveFrame layout="banded" scrollStage
         intro={<Text>手机可点「全屏游玩」。先点招式牌，再点己方棋子，最后点落点。提示只建议不代走。</Text>}
