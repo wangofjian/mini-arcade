@@ -115,6 +115,21 @@ export type YxsPending =
       sourceId: number;
       targetId: number;
       responderId: number;
+    }
+  | {
+      type: 'pickTargetCard';
+      action: 'fudi' | 'tannang' | 'sanbanfu' | 'dragonBlade';
+      playerId: number;
+      targetId: number;
+      /** 三板斧 / 龙鳞刀：本次【杀】的基础伤害，选牌后继续结算 */
+      baseDamage?: number;
+      slashSourceId?: number | null;
+    }
+  | {
+      type: 'wugu';
+      sourceId: number;
+      pool: YxsCard[];
+      remainingOrder: number[];
     };
 
 export type YxsPhase = 'play' | 'respond' | 'discard' | 'over';
@@ -183,7 +198,7 @@ export const YXS_CARD_META: Record<
   beacon: { name: '烽火狼烟', category: 'trick', desc: '所有其他角色需打出【杀】，否则受 1 点伤害。' },
   arrows: { name: '万箭齐发', category: 'trick', desc: '所有其他角色需打出【闪】，否则受 1 点伤害。' },
   rest: { name: '休养生息', category: 'trick', desc: '所有存活且受伤的角色各回复 1 点体力。' },
-  harvest: { name: '五谷丰登', category: 'trick', desc: '所有存活角色依次各摸 1 张牌。' },
+  harvest: { name: '五谷丰登', category: 'trick', desc: '亮出等同于存活人数的牌，从使用者开始依次各挑选 1 张。' },
   nullify: { name: '无懈可击', category: 'trick', desc: '抵消一次锦囊牌或延时锦囊对自己的生效。' },
   prison: { name: '画地为牢', category: 'delay', desc: '置入目标判定区：其回合判定非♥则跳过出牌阶段。' },
   thunder: { name: '天雷', category: 'delay', desc: '置入自己判定区：判定♠2–9受 3 点雷伤，否则传给下家。' },
@@ -194,7 +209,7 @@ export const YXS_CARD_META: Record<
   defHorse: { name: '照夜白', category: 'equip', slot: 'defHorse', desc: '防御马（+1）：其他角色计算与你的距离 +1。' },
 };
 
-const AI_NAMES = ['秦琼', '尉迟恭', '樊梨花', '白起', '蒙恬', '狄仁杰', '包拯', '霍去病', '卫青', '宋江', '林冲', '鲁智深'];
+const AI_NAMES = ['Alex', 'Maya', 'Leo', 'Chloe', 'Sam', 'Nina', 'Max', 'Ruby', 'Ben', 'Zoe', 'Jack', 'Lily'];
 
 export function isYxsRed(suit: YxsSuit): boolean {
   return suit === 'heart' || suit === 'diamond';
@@ -559,6 +574,18 @@ export function applyYxsDamage(
 
       // 龙鳞刀：杀命中后可弃置目标 1 件装备
       if (attacker.equip.weapon?.kind === 'dragonBlade' && hasEquip(target)) {
+        if (attacker.isHuman && countYxsPickableCards(target, false, true) >= 2) {
+          state.phase = 'respond';
+          state.pending = {
+            type: 'pickTargetCard',
+            action: 'dragonBlade',
+            playerId: attacker.id,
+            targetId: target.id,
+            slashSourceId: sourceId,
+          };
+          pushLog(state, `${attacker.name}【龙鳞刀】：请选择斩落 ${target.name} 的哪一件装备。`);
+          return;
+        }
         for (const slot of ['armor', 'weapon', 'defHorse', 'atkHorse'] as const) {
           if (target.equip[slot]) {
             const dropped = target.equip[slot]!;
@@ -572,6 +599,12 @@ export function applyYxsDamage(
     }
   }
 
+  resolveYxsDying(state, targetId, sourceId);
+}
+
+function resolveYxsDying(state: YxsState, targetId: number, sourceId: number | null): void {
+  const target = state.players[targetId];
+  if (!target || !target.alive) return;
   while (target.hp <= 0) {
     const medIdx = target.hand.findIndex((c) => c.kind === 'medicine');
     if (medIdx !== -1) {
@@ -651,6 +684,232 @@ function takeOneFieldCard(state: YxsState, target: YxsPlayer): YxsCard | null {
     return target.hand.splice(idx, 1)[0] ?? null;
   }
   return null;
+}
+
+
+export const YXS_EQUIP_SLOTS: YxsEquipSlot[] = ['weapon', 'armor', 'atkHorse', 'defHorse'];
+export const YXS_EQUIP_SLOT_LABEL: Record<YxsEquipSlot, string> = {
+  weapon: '武器',
+  armor: '防具',
+  atkHorse: '进攻马(-1)',
+  defHorse: '防御马(+1)',
+};
+
+export type YxsCardZonePick =
+  | { zone: 'hand'; index?: number }
+  | { zone: 'equip'; slot: YxsEquipSlot }
+  | { zone: 'judge'; cardId: number };
+
+export function countYxsPickableCards(target: YxsPlayer, includeJudges = true, equipOnly = false): number {
+  let n = equipOnly ? 0 : target.hand.length;
+  for (const slot of YXS_EQUIP_SLOTS) if (target.equip[slot]) n += 1;
+  if (includeJudges && !equipOnly) n += target.judges.length;
+  return n;
+}
+
+function executeYxsCardPick(
+  state: YxsState,
+  target: YxsPlayer,
+  pick: YxsCardZonePick,
+): { card: YxsCard; zoneLabel: string } | null {
+  if (pick.zone === 'hand') {
+    if (target.hand.length === 0) return null;
+    const idx =
+      pick.index !== undefined && pick.index >= 0 && pick.index < target.hand.length
+        ? pick.index
+        : Math.floor(nextRand(state) * target.hand.length);
+    const [card] = target.hand.splice(idx, 1);
+    return { card, zoneLabel: '手牌' };
+  }
+  if (pick.zone === 'equip') {
+    const eq = target.equip[pick.slot];
+    if (!eq) return null;
+    target.equip[pick.slot] = null;
+    return { card: eq, zoneLabel: `装备区(${YXS_EQUIP_SLOT_LABEL[pick.slot]})` };
+  }
+  const idx = target.judges.findIndex((j) => j.id === pick.cardId);
+  if (idx === -1) return null;
+  const [card] = target.judges.splice(idx, 1);
+  return { card, zoneLabel: '判定区' };
+}
+
+/** 只有 1 张牌时直接取走那一张。 */
+function onlyYxsCardPick(target: YxsPlayer, equipOnly = false): YxsCardZonePick | null {
+  if (!equipOnly) {
+    if (target.hand.length > 0) return { zone: 'hand', index: 0 };
+    if (target.judges.length > 0) return { zone: 'judge', cardId: target.judges[0].id };
+  }
+  for (const slot of YXS_EQUIP_SLOTS) if (target.equip[slot]) return { zone: 'equip', slot };
+  return null;
+}
+
+function yxsPickedText(taken: { card: YxsCard; zoneLabel: string }): string {
+  return taken.zoneLabel === '手牌' ? '手牌 1 张' : `${taken.zoneLabel} ${yxsCardLabel(taken.card)}`;
+}
+
+function drawOneYxsFromDeck(state: YxsState): YxsCard | null {
+  if (state.deck.length === 0) {
+    if (state.discard.length === 0) return null;
+    state.deck = shuffleWith(state.discard, state);
+    state.discard = [];
+    pushLog(state, '牌堆已空，重新洗入弃牌堆。');
+  }
+  return state.deck.pop() ?? null;
+}
+
+function aiYxsWuguScore(ai: YxsPlayer, card: YxsCard): number {
+  const meta = YXS_CARD_META[card.kind];
+  if (card.kind === 'medicine') return ai.hp < ai.maxHp ? 100 : 70;
+  if (meta.category === 'equip') return meta.slot && !ai.equip[meta.slot] ? 80 : 45;
+  if (card.kind === 'dodge') return 65;
+  if (card.kind === 'slash') return 60;
+  if (card.kind === 'exnihilo') return 75;
+  if (meta.category === 'trick') return 50;
+  return 30;
+}
+
+function aiPickYxsWugu(state: YxsState, ai: YxsPlayer, pool: YxsCard[]): void {
+  if (pool.length === 0) return;
+  let best = 0;
+  for (let i = 1; i < pool.length; i++) {
+    if (aiYxsWuguScore(ai, pool[i]) > aiYxsWuguScore(ai, pool[best])) best = i;
+  }
+  const [card] = pool.splice(best, 1);
+  ai.hand.push(card);
+  pushLog(state, `${ai.name} 通过【五谷丰登】选走了 ${yxsCardLabel(card)}。`);
+}
+
+function finishYxsHarvest(state: YxsState, pool: YxsCard[]): void {
+  if (pool.length > 0) {
+    state.discard.push(...pool);
+    pushLog(state, `【五谷丰登】剩余 ${pool.length} 张明牌置入弃牌堆。`);
+  }
+  pool.length = 0;
+  state.pending = null;
+  if (state.phase !== 'over') state.phase = 'play';
+}
+
+function continueYxsHarvest(state: YxsState, sourceId: number, pool: YxsCard[], order: number[]): void {
+  for (let i = 0; i < order.length; i++) {
+    if (pool.length === 0) break;
+    const pl = state.players[order[i]];
+    if (!pl || !pl.alive) continue;
+    if (pl.isHuman) {
+      state.phase = 'respond';
+      state.pending = { type: 'wugu', sourceId, pool: [...pool], remainingOrder: order.slice(i + 1) };
+      pushLog(state, '【五谷丰登】轮到你，请从明牌中挑选 1 张。');
+      return;
+    }
+    aiPickYxsWugu(state, pl, pool);
+  }
+  finishYxsHarvest(state, pool);
+}
+
+function startYxsHarvest(state: YxsState, p: YxsPlayer): void {
+  const order: number[] = [];
+  const n = state.players.length;
+  for (let step = 0; step < n; step++) {
+    const pl = state.players[(p.id + step) % n];
+    if (pl.alive) order.push(pl.id);
+  }
+  const pool: YxsCard[] = [];
+  for (let i = 0; i < order.length; i++) {
+    const c = drawOneYxsFromDeck(state);
+    if (!c) break;
+    pool.push(c);
+  }
+  pushLog(state, `${p.name} 使用【五谷丰登】，亮出 ${pool.length} 张牌：${pool.map(yxsCardLabel).join('、')}。`);
+  continueYxsHarvest(state, p.id, pool, order);
+}
+
+export function resolveYxsWuguPick(state: YxsState, cardId: number): YxsState {
+  const next = cloneState(state);
+  const pending = next.pending;
+  if (!pending || pending.type !== 'wugu' || next.phase !== 'respond') return next;
+  const idx = pending.pool.findIndex((c) => c.id === cardId);
+  if (idx === -1) return next;
+  const human = next.players.find((pl) => pl.isHuman);
+  if (!human) return next;
+  const pool = [...pending.pool];
+  const [card] = pool.splice(idx, 1);
+  human.hand.push(card);
+  pushLog(next, `你通过【五谷丰登】选走了 ${yxsCardLabel(card)}。`);
+  next.pending = null;
+  next.phase = 'play';
+  continueYxsHarvest(next, pending.sourceId, pool, [...pending.remainingOrder]);
+  return next;
+}
+
+/** 人类使用者对目标拆/顺：总牌数 ≥ 2 时暂停让玩家亲手选牌，否则直接处理唯一的一张。 */
+function humanYxsTakeFromTarget(
+  state: YxsState,
+  actor: YxsPlayer,
+  target: YxsPlayer,
+  action: 'fudi' | 'tannang',
+  viaSkill: boolean,
+): void {
+  if (countYxsPickableCards(target) >= 2) {
+    state.phase = 'respond';
+    state.pending = { type: 'pickTargetCard', action, playerId: actor.id, targetId: target.id };
+    pushLog(state, `${actor.name}${viaSkill ? ' 发动【兵仙】（当【釜底抽薪】）' : ''}，请选择 ${target.name} 的 1 张牌。`);
+    return;
+  }
+  const pick = onlyYxsCardPick(target);
+  const taken = pick ? executeYxsCardPick(state, target, pick) : null;
+  if (!taken) return;
+  const verb = viaSkill ? '发动【兵仙】，以黑牌当【釜底抽薪】' : action === 'fudi' ? '使用【釜底抽薪】，' : '使用【探囊取物】，';
+  if (action === 'fudi') {
+    state.discard.push(taken.card);
+    pushLog(state, `${actor.name} 对 ${target.name} ${verb}弃置了${yxsPickedText(taken)}。`);
+  } else {
+    actor.hand.push(taken.card);
+    pushLog(state, `${actor.name} 对 ${target.name} ${verb}顺走了${yxsPickedText(taken)}。`);
+  }
+}
+
+function applyYxsPickedTake(
+  state: YxsState,
+  actor: YxsPlayer,
+  target: YxsPlayer,
+  action: 'fudi' | 'tannang' | 'sanbanfu' | 'dragonBlade',
+  pick: YxsCardZonePick,
+): boolean {
+  const taken = executeYxsCardPick(state, target, pick);
+  if (!taken) return false;
+  if (action === 'tannang') {
+    actor.hand.push(taken.card);
+    pushLog(state, `${actor.name} 对 ${target.name} 使用【探囊取物】，顺走了${yxsPickedText(taken)}。`);
+  } else if (action === 'fudi') {
+    state.discard.push(taken.card);
+    pushLog(state, `${actor.name} 对 ${target.name} 弃置了${yxsPickedText(taken)}。`);
+  } else if (action === 'sanbanfu') {
+    state.discard.push(taken.card);
+    pushLog(state, `${actor.name}【三板斧】弃置了 ${target.name} 的${yxsPickedText(taken)}！`);
+  } else {
+    state.discard.push(taken.card);
+    pushLog(state, `${actor.name}【龙鳞刀】斩落了 ${target.name} 的【${YXS_CARD_META[taken.card.kind].name}】！`);
+  }
+  return true;
+}
+
+export function resolveYxsCardPick(state: YxsState, pick: YxsCardZonePick): YxsState {
+  const next = cloneState(state);
+  const pending = next.pending;
+  if (!pending || pending.type !== 'pickTargetCard' || next.phase !== 'respond') return next;
+  const actor = next.players[pending.playerId];
+  const target = next.players[pending.targetId];
+  if (!actor || !target) return next;
+  if (pending.action === 'dragonBlade' && pick.zone !== 'equip') return next;
+  const ok = applyYxsPickedTake(next, actor, target, pending.action, pick);
+  if (!ok) return next;
+  next.pending = null;
+  next.phase = 'play';
+  if (pending.action === 'sanbanfu') {
+    applyYxsDamage(next, target.id, pending.baseDamage ?? 1, actor.id, true);
+  } else if (pending.action === 'dragonBlade') {
+    resolveYxsDying(next, target.id, pending.slashSourceId ?? null);
+  }
+  return next;
 }
 
 export function createYxsMatch(mode: YxsMode, humanHeroId = 'yingzheng', seed?: number): YxsState {
@@ -1021,11 +1280,7 @@ export function playYxsCard(state: YxsState, playerId: number, cardId: number, t
 
   if (card.kind === 'harvest') {
     next.discard.push(card);
-    pushLog(next, `${p.name} 使用【五谷丰登】，存活角色各摸 1 张牌。`);
-    for (let step = 0; step < next.players.length; step++) {
-      const pl = next.players[(playerId + step) % next.players.length];
-      if (pl.alive) drawYxsCards(next, pl, 1);
-    }
+    startYxsHarvest(next, p);
     return next;
   }
 
@@ -1033,6 +1288,10 @@ export function playYxsCard(state: YxsState, playerId: number, cardId: number, t
     const target = next.players[targetId];
     next.discard.push(card);
     if (tryAiNullify(next, target.id, '釜底抽薪')) return next;
+    if (p.isHuman) {
+      humanYxsTakeFromTarget(next, p, target, 'fudi', false);
+      return next;
+    }
     const removed = takeOneFieldCard(next, target);
     if (removed) {
       next.discard.push(removed);
@@ -1045,6 +1304,10 @@ export function playYxsCard(state: YxsState, playerId: number, cardId: number, t
     const target = next.players[targetId];
     next.discard.push(card);
     if (tryAiNullify(next, target.id, '探囊取物')) return next;
+    if (p.isHuman) {
+      humanYxsTakeFromTarget(next, p, target, 'tannang', false);
+      return next;
+    }
     const stolen = takeOneFieldCard(next, target);
     if (stolen) {
       p.hand.push(stolen);
@@ -1211,9 +1474,21 @@ export function respondYxsPrompt(
     next.pending = null;
     next.phase = 'play';
     if (action === 'dropCard' && hasAnyYxsFieldCard(target)) {
-      const removed = takeOneFieldCard(next, target);
-      if (removed) next.discard.push(removed);
-      pushLog(next, `${attacker.name}【三板斧】弃置了 ${target.name} 1 张牌！`);
+      if (countYxsPickableCards(target) >= 2) {
+        next.pending = {
+          type: 'pickTargetCard',
+          action: 'sanbanfu',
+          playerId: attacker.id,
+          targetId: target.id,
+          baseDamage: pending.baseDamage,
+        };
+        pushLog(next, `${attacker.name}【三板斧】：请选择弃置 ${target.name} 的哪 1 张牌。`);
+        return next;
+      }
+      const only = onlyYxsCardPick(target);
+      const taken = only ? executeYxsCardPick(next, target, only) : null;
+      if (taken) next.discard.push(taken.card);
+      pushLog(next, `${attacker.name}【三板斧】弃置了 ${target.name} 的${taken ? yxsPickedText(taken) : ' 1 张牌'}！`);
       applyYxsDamage(next, target.id, pending.baseDamage, attacker.id, true);
     } else {
       pushLog(next, `${attacker.name}【三板斧】追加 +1 点伤害！`);
@@ -1427,6 +1702,10 @@ export function useYxsActiveSkill(
     next.discard.push(card);
     p.skillUsed = true;
     if (tryAiNullify(next, target.id, '釜底抽薪')) return next;
+    if (p.isHuman) {
+      humanYxsTakeFromTarget(next, p, target, 'fudi', true);
+      return next;
+    }
     const removed = takeOneFieldCard(next, target);
     if (removed) {
       next.discard.push(removed);

@@ -16,6 +16,7 @@ import {
   getTargetInvalidReason,
   resolveGuanxing,
   resolveSgsCardPick,
+  resolveSgsWuguPick,
   stepAiSgsAction,
   respondSgsPrompt,
   saveSgsState,
@@ -70,6 +71,10 @@ describe('三国杀规则引擎', () => {
     const aiBefore = s2.players[1].hand.length;
     const myBefore = s2.players[0].hand.length;
     applySgsDamage(s2, 0, 1, 1);
+    // 来源有多张牌时，反馈会暂停让玩家亲手选牌
+    expect(s2.pending?.type).toBe('fankui');
+    const s2picked = resolveSgsCardPick(s2, { zone: 'hand', index: 0 });
+    s2.players = s2picked.players;
     expect(s2.players[0].hand.length).toBe(myBefore + 1);
     expect(s2.players[1].hand.length).toBe(aiBefore - 1);
 
@@ -425,5 +430,149 @@ describe('三国杀规则引擎', () => {
     expect(afterOne.players[1].equip.armor).toBeNull();
     const afterTwo = stepAiSgsAction(afterOne);
     expect(afterTwo.players[1].equip.armor?.id).toBe(981);
+  });
+});
+
+describe('三国杀选牌交互：五谷丰登 / 拆顺手牌索引 / 反馈', () => {
+  function setup(general = 'caocao') {
+    const s = createSgsMatch('five', general, 2027);
+    s.turn = 0;
+    s.phase = 'play';
+    s.pending = null;
+    for (const p of s.players) {
+      p.alive = true;
+      p.equip = { weapon: null, armor: null, atkHorse: null, defHorse: null };
+      p.judges = [];
+    }
+    return s;
+  }
+
+  it('玩家打出【五谷丰登】：亮出存活人数张明牌并暂停让玩家先选，选完后电脑依次选完', () => {
+    const s = setup();
+    const alive = s.players.filter((p) => p.alive).length;
+    s.players[0].hand = [makeCard(3001, 'harvest', 'heart', 3)];
+    const revealed = [
+      makeCard(3101, 'slash'),
+      makeCard(3102, 'dodge', 'diamond', 2),
+      makeCard(3103, 'peach', 'heart', 5),
+      makeCard(3104, 'exnihilo', 'heart', 7),
+      makeCard(3105, 'duel', 'spade', 1),
+    ].slice(0, alive);
+    // deck.pop() 为牌堆顶：最后放入的最先翻出
+    s.deck.push(...[...revealed].reverse());
+    const before = s.players.map((p) => p.hand.length);
+
+    const after = playSgsCard(s, 0, 3001);
+    expect(after.phase).toBe('respond');
+    expect(after.pending?.type).toBe('wugu');
+    if (after.pending?.type !== 'wugu') throw new Error('no wugu');
+    expect(after.pending.pool.map((c) => c.id)).toEqual(revealed.map((c) => c.id));
+    expect(after.pending.remainingOrder).toEqual(s.players.slice(1).filter((p) => p.alive).map((p) => p.id));
+
+    // 存档可恢复 wugu pending
+    saveSgsState(after);
+    const loaded = loadSgsState();
+    expect(loaded?.pending?.type).toBe('wugu');
+    if (loaded?.pending?.type === 'wugu') expect(loaded.pending.pool).toHaveLength(alive);
+
+    const done = resolveSgsWuguPick(after, 3103);
+    expect(done.players[0].hand.some((c) => c.id === 3103)).toBe(true);
+    expect(done.pending).toBeNull();
+    expect(done.phase).toBe('play');
+    expect(done.turn).toBe(0);
+    // 玩家手牌：-1 五谷 +1 选牌
+    expect(done.players[0].hand.length).toBe(before[0]);
+    for (let i = 1; i < done.players.length; i++) {
+      if (done.players[i].alive) expect(done.players[i].hand.length).toBe(before[i] + 1);
+    }
+    const ids = new Set([...done.players.flatMap((p) => p.hand.map((c) => c.id)), ...done.discard.map((c) => c.id)]);
+    for (const c of revealed) expect(ids.has(c.id)).toBe(true);
+    expect(done.log.some((l) => l.includes('通过【五谷丰登】选走了'))).toBe(true);
+  });
+
+  it('电脑打出【五谷丰登】：排在玩家前的电脑先选，轮到玩家暂停，玩家选后剩余电脑继续', () => {
+    const s = setup();
+    s.turn = 2;
+    s.players[2].hand = [makeCard(3201, 'harvest', 'heart', 4)];
+    const revealed = [
+      makeCard(3301, 'slash'),
+      makeCard(3302, 'dodge', 'diamond', 2),
+      makeCard(3303, 'peach', 'heart', 5),
+      makeCard(3304, 'exnihilo', 'heart', 7),
+      makeCard(3305, 'duel', 'spade', 1),
+    ];
+    s.deck.push(...[...revealed].reverse());
+    const ai2Before = s.players[2].hand.length;
+
+    const after = playSgsCard(s, 2, 3201);
+    expect(after.pending?.type).toBe('wugu');
+    if (after.pending?.type !== 'wugu') throw new Error('no wugu');
+    // 座位 2 先选，然后 3、4，然后 0（玩家）
+    expect(after.players[2].hand.length).toBe(ai2Before - 1 + 1);
+    expect(after.pending.pool).toHaveLength(2);
+    expect(after.pending.remainingOrder).toEqual([1]);
+    const chosen = after.pending.pool[1].id;
+
+    const done = resolveSgsWuguPick(after, chosen);
+    expect(done.players[0].hand.some((c) => c.id === chosen)).toBe(true);
+    expect(done.pending).toBeNull();
+    expect(done.phase).toBe('play');
+    expect(done.turn).toBe(2);
+    const left = revealed.filter((c) => done.deck.some((d) => d.id === c.id));
+    expect(left).toHaveLength(0);
+  });
+
+  it('【过河拆桥】目标只有多张手牌时也暂停，可按手牌索引拆指定的那张', () => {
+    const s = setup();
+    s.players[0].hand = [makeCard(3401, 'dismantle')];
+    s.players[1].hand = [makeCard(3411, 'slash'), makeCard(3412, 'dodge'), makeCard(3413, 'peach')];
+    const after = playSgsCard(s, 0, 3401, 1);
+    expect(after.phase).toBe('respond');
+    expect(after.pending?.type).toBe('pickTargetCard');
+    expect(getSelectableTargetCards(after.players[1], true)).toHaveLength(3);
+    const picked = resolveSgsCardPick(after, { zone: 'hand', index: 1 });
+    expect(picked.players[1].hand.map((c) => c.id)).toEqual([3411, 3413]);
+    expect(picked.discard.some((c) => c.id === 3412)).toBe(true);
+    expect(picked.phase).toBe('play');
+  });
+
+  it('【顺手牵羊】可按手牌索引顺走指定手牌，也可指定装备槽或判定牌', () => {
+    const s = setup();
+    s.players[0].hand = [makeCard(3501, 'snatch', 'diamond', 3), makeCard(3502, 'snatch', 'diamond', 4)];
+    s.players[1].hand = [makeCard(3511, 'slash'), makeCard(3512, 'dodge')];
+    s.players[1].equip.armor = makeCard(3513, 'eightDiagram', 'spade', 2);
+    s.players[1].judges = [makeCard(3514, 'lightning', 'spade', 1)];
+    const after = playSgsCard(s, 0, 3501, 1);
+    expect(after.pending?.type).toBe('pickTargetCard');
+    const p1 = resolveSgsCardPick(after, { zone: 'hand', index: 0 });
+    expect(p1.players[0].hand.some((c) => c.id === 3511)).toBe(true);
+    expect(p1.players[1].hand.map((c) => c.id)).toEqual([3512]);
+
+    const again = playSgsCard(p1, 0, 3502, 1);
+    expect(again.pending?.type).toBe('pickTargetCard');
+    const p2 = resolveSgsCardPick(again, { zone: 'judge', cardId: 3514 });
+    expect(p2.players[1].judges).toHaveLength(0);
+    expect(p2.players[0].hand.some((c) => c.id === 3514)).toBe(true);
+    expect(p2.players[1].equip.armor?.id).toBe(3513);
+  });
+
+  it('目标全身只有 1 张牌时直接生效，不弹选牌', () => {
+    const s = setup();
+    s.players[0].hand = [makeCard(3601, 'dismantle')];
+    s.players[1].hand = [makeCard(3611, 'slash')];
+    const after = playSgsCard(s, 0, 3601, 1);
+    expect(after.pending).toBeNull();
+    expect(after.players[1].hand).toHaveLength(0);
+  });
+
+  it('司马懿【反馈】来源只有多张手牌时也暂停，可按索引获得指定手牌', () => {
+    const s = createSgsMatch('duel', 'simayi', 77);
+    s.players[1].equip = { weapon: null, armor: null, atkHorse: null, defHorse: null };
+    s.players[1].hand = [makeCard(3701, 'slash'), makeCard(3702, 'dodge'), makeCard(3703, 'peach')];
+    applySgsDamage(s, 0, 1, 1);
+    expect(s.pending?.type).toBe('fankui');
+    const picked = resolveSgsCardPick(s, { zone: 'hand', index: 2 });
+    expect(picked.players[0].hand.some((c) => c.id === 3703)).toBe(true);
+    expect(picked.players[1].hand.map((c) => c.id)).toEqual([3701, 3702]);
   });
 });

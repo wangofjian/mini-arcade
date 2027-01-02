@@ -10,6 +10,8 @@ import {
 import { ImmersiveFrame } from '../mobile/ImmersiveFrame';
 import {
   YXS_CARD_META,
+  YXS_EQUIP_SLOTS,
+  YXS_EQUIP_SLOT_LABEL,
   YXS_ERA_LABEL,
   YXS_HEROES,
   YXS_ROLE_LABEL,
@@ -22,6 +24,8 @@ import {
   isYxsRed,
   loadYxsState,
   playYxsCard,
+  resolveYxsCardPick,
+  resolveYxsWuguPick,
   respondYxsPrompt,
   saveYxsState,
   stepAiYxsTurn,
@@ -34,6 +38,9 @@ import {
   yxsSeatDistance,
   yxsSuitText,
   type YxsCard,
+  type YxsCardZonePick,
+  type YxsEquipSlot,
+  type YxsPlayer,
   type YxsEra,
   type YxsMode,
   type YxsState,
@@ -46,12 +53,183 @@ const ERA_COLOR: Record<YxsEra, string> = {
   chivalry: '#059669',
 };
 
+type YxsRoleGuess = 'loyalist' | 'rebel' | 'renegade';
+const YXS_GUESS_ORDER: (YxsRoleGuess | undefined)[] = [undefined, 'loyalist', 'rebel', 'renegade'];
+const YXS_GUESS_META: Record<YxsRoleGuess, { label: string; color: string; bg: string }> = {
+  loyalist: { label: '疑·忠臣', color: '#2563eb', bg: 'rgba(37, 99, 235, 0.12)' },
+  rebel: { label: '疑·反贼', color: '#dc2626', bg: 'rgba(220, 38, 38, 0.12)' },
+  renegade: { label: '疑·内奸', color: '#9333ea', bg: 'rgba(147, 51, 234, 0.12)' },
+};
+
+const YXS_CATEGORY_LABEL: Record<string, string> = { basic: '基本牌', trick: '锦囊牌', delay: '延时锦囊', equip: '装备牌' };
+const YXS_SLOT_ICON: Record<YxsEquipSlot, string> = { weapon: '⚔', armor: '🛡', atkHorse: '🐎', defHorse: '🐎' };
+
+type YxsNameMode = 'general' | 'english';
+const YXS_NAME_MODE_KEY = 'yingxiongsha-name-mode';
+
+function loadYxsNameMode(): YxsNameMode {
+  try {
+    if (typeof localStorage === 'undefined') return 'general';
+    return localStorage.getItem(YXS_NAME_MODE_KEY) === 'english' ? 'english' : 'general';
+  } catch {
+    return 'general';
+  }
+}
+
+/** 按称呼模式格式化一段战报/提示文案（不改动存档里的原文）。 */
+function formatYxsNames(text: string | null | undefined, players: YxsPlayer[], mode: YxsNameMode): string {
+  if (!text) return '';
+  let out = text;
+  for (const p of players) {
+    if (p.isHuman || !p.name || p.name === p.hero.name) continue;
+    const n = p.name;
+    const g = p.hero.name;
+    if (mode === 'general') {
+      out = out.split(`${n}（${g}`).join(g);
+      out = out.split(`${n}·${g}`).join(g);
+      out = out.split(`${n}(${g}`).join(g);
+      out = out.split(n).join(g);
+    } else {
+      // 先把已带武将名的写法统一成「英文名(武将名)」，再用占位符保护，避免重复追加
+      const tag = `${n}(${g})`;
+      const ph = `\u0000${p.id}\u0000`;
+      out = out.split(`${n}（${g}）`).join(ph);
+      out = out.split(`${n}(${g})`).join(ph);
+      out = out.split(`${n}·${g}`).join(ph);
+      out = out.split(n).join(ph);
+      out = out.split(ph).join(tag);
+    }
+  }
+  return out;
+}
+
+function YxsZonePickPanel({
+  target,
+  equipOnly,
+  cardBg,
+  onPick,
+}: {
+  target: YxsPlayer;
+  equipOnly?: boolean;
+  cardBg: string;
+  onPick: (pick: YxsCardZonePick) => void;
+}) {
+  const theme = useGrokTheme();
+  const baseBtn: CSSProperties = {
+    minWidth: 64,
+    minHeight: 58,
+    padding: '6px 8px',
+    borderRadius: 8,
+    cursor: 'pointer',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    fontSize: 12,
+    fontWeight: 600,
+  };
+  const zoneTitle: CSSProperties = { fontSize: 12, fontWeight: 700, color: theme.text.secondary, marginBottom: 4 };
+  const row: CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap' };
+  const equips = YXS_EQUIP_SLOTS.filter((slot) => target.equip[slot]);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {!equipOnly ? (
+        <div>
+          <div style={zoneTitle}>手牌区（背面暗牌，共 {target.hand.length} 张）</div>
+          <div style={row}>
+            {target.hand.length === 0 ? <span style={{ fontSize: 12, color: theme.text.tertiary }}>无手牌</span> : null}
+            {target.hand.map((_, i) => (
+              <button
+                key={`hand-${i}`}
+                type="button"
+                aria-label={`选择第 ${i + 1} 张手牌（背面）`}
+                onClick={() => onPick({ zone: 'hand', index: i })}
+                style={{
+                  ...baseBtn,
+                  border: '1px solid #c7a15a',
+                  background: 'repeating-linear-gradient(45deg, #7c2d12 0 6px, #9a3412 6px 12px)',
+                  color: '#fde68a',
+                }}
+              >
+                <span style={{ fontSize: 20, lineHeight: 1 }}>🂠</span>
+                <span>手牌 {i + 1}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <div>
+        <div style={zoneTitle}>装备区（明牌）</div>
+        <div style={row}>
+          {equips.length === 0 ? <span style={{ fontSize: 12, color: theme.text.tertiary }}>无装备</span> : null}
+          {equips.map((slot) => {
+            const c = target.equip[slot]!;
+            return (
+              <button
+                key={slot}
+                type="button"
+                onClick={() => onPick({ zone: 'equip', slot })}
+                style={{ ...baseBtn, border: `1px solid ${theme.text.warning}`, background: cardBg, color: isYxsRed(c.suit) ? '#dc2626' : theme.text.primary }}
+              >
+                <span>{YXS_SLOT_ICON[slot]} {yxsSuitText(c.suit)}{yxsRankText(c.rank)}</span>
+                <span>{YXS_CARD_META[c.kind].name}</span>
+                <span style={{ fontSize: 10, color: theme.text.tertiary }}>{YXS_EQUIP_SLOT_LABEL[slot]}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {!equipOnly ? (
+        <div>
+          <div style={zoneTitle}>判定区（明牌）</div>
+          <div style={row}>
+            {target.judges.length === 0 ? <span style={{ fontSize: 12, color: theme.text.tertiary }}>无判定牌</span> : null}
+            {target.judges.map((j) => (
+              <button
+                key={j.id}
+                type="button"
+                onClick={() => onPick({ zone: 'judge', cardId: j.id })}
+                style={{ ...baseBtn, border: `1px solid ${theme.text.warning}`, background: cardBg, color: isYxsRed(j.suit) ? '#dc2626' : theme.text.primary }}
+              >
+                <span>{j.kind === 'thunder' ? '⚡' : '⛓'} {yxsSuitText(j.suit)}{yxsRankText(j.rank)}</span>
+                <span>{YXS_CARD_META[j.kind].name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export default function YingxiongshaGame() {
   const theme = useGrokTheme();
   const [state, setState] = useState<YxsState>(() => loadYxsState() ?? createYxsMatch('team3v3', 'yingzheng'));
+  const [nameMode, setNameMode] = useState<YxsNameMode>(() => loadYxsNameMode());
+  useEffect(() => {
+    try {
+      localStorage.setItem(YXS_NAME_MODE_KEY, nameMode);
+    } catch {
+      // ignore
+    }
+  }, [nameMode]);
+  const fmt = (text: string | null | undefined) => formatYxsNames(text, state.players, nameMode);
   const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
   const [skillMode, setSkillMode] = useState<'none' | 'liubang' | 'hanxin' | 'wuzetian' | 'bianque'>('none');
   const [showHeroes, setShowHeroes] = useState(false);
+  const [roleMarks, setRoleMarks] = useState<Record<number, YxsRoleGuess>>({});
+
+  const cycleRoleMark = (playerId: number) => {
+    setRoleMarks((prev) => {
+      const cur = prev[playerId];
+      const next = YXS_GUESS_ORDER[(YXS_GUESS_ORDER.indexOf(cur) + 1) % YXS_GUESS_ORDER.length];
+      const copy = { ...prev };
+      if (next) copy[playerId] = next;
+      else delete copy[playerId];
+      return copy;
+    });
+  };
 
   useEffect(() => {
     saveYxsState(state);
@@ -85,6 +263,7 @@ export default function YingxiongshaGame() {
     setSelectedCardId(null);
     setSkillMode('none');
     setShowHeroes(false);
+    setRoleMarks({});
     setState(createYxsMatch(mode, heroId ?? human.hero.id));
   };
 
@@ -252,6 +431,28 @@ export default function YingxiongshaGame() {
               </div>
             </div>
 
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, flexWrap: 'wrap' }}>
+              <span style={{ color: theme.text.secondary, fontWeight: 600 }}>称呼：</span>
+              {([['general', '仅武将名'], ['english', '英文名']] as Array<[YxsNameMode, string]>).map(([m, label]) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setNameMode(m)}
+                  style={{
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: `1px solid ${nameMode === m ? theme.text.warning : theme.border.default}`,
+                    background: nameMode === m ? theme.text.warning : 'transparent',
+                    color: nameMode === m ? '#fff' : theme.text.primary,
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             {showHeroes ? (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))', gap: 6 }}>
                 {YXS_HEROES.map((h) => (
@@ -306,7 +507,7 @@ export default function YingxiongshaGame() {
                 gap: 8,
               }}
             >
-              <strong>{state.winnerText}</strong>
+              <strong>{fmt(state.winnerText)}</strong>
               <Button variant="primary" onClick={() => startNew(state.mode)} label="再来一局" />
             </div>
           ) : null}
@@ -328,7 +529,7 @@ export default function YingxiongshaGame() {
             >
               <span>
                 <strong>【{state.lastJudge.reason}】</strong>
-                {state.lastJudge.playerName}：{state.lastJudge.detail}
+                {fmt(state.lastJudge.playerName)}：{fmt(state.lastJudge.detail)}
               </span>
               <span
                 style={{
@@ -353,10 +554,79 @@ export default function YingxiongshaGame() {
                 gap: 8,
               }}
             >
+              {pending.type === 'pickTargetCard' ? (() => {
+                const target = state.players[pending.targetId];
+                const titles: Record<string, string> = {
+                  fudi: '【釜底抽薪】请亲手点选要弃置',
+                  tannang: '【探囊取物】请亲手点选要顺走',
+                  sanbanfu: '【三板斧】请亲手点选要弃置',
+                  dragonBlade: '【龙鳞刀】请亲手点选要斩落',
+                };
+                return (
+                  <>
+                    <div style={{ fontSize: 13 }}>
+                      <strong>{titles[pending.action]}</strong>{' '}
+                      <strong>{fmt(`${target.name}（${target.hero.name}）`)}</strong> 的哪{pending.action === 'dragonBlade' ? '一件装备' : '张牌'}
+                      {pending.action === 'dragonBlade' ? '' : '（手牌为背面，点第几张即选第几张）'}：
+                    </div>
+                    <YxsZonePickPanel
+                      target={target}
+                      equipOnly={pending.action === 'dragonBlade'}
+                      cardBg={cardBg}
+                      onPick={(pick) => setState((prev) => resolveYxsCardPick(prev, pick))}
+                    />
+                  </>
+                );
+              })() : null}
+
+              {pending.type === 'wugu' ? (
+                <>
+                  <div style={{ fontSize: 14, fontWeight: 700 }}>
+                    五谷丰登 · 请从明牌中挑选 1 张
+                    <span style={{ fontSize: 12, fontWeight: 400, color: theme.text.secondary }}>
+                      （{fmt(state.players[pending.sourceId].name)} 打出，剩余 {pending.pool.length} 张）
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {pending.pool.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setState((prev) => resolveYxsWuguPick(prev, c.id))}
+                        style={{
+                          minWidth: 72,
+                          minHeight: 70,
+                          padding: '6px 8px',
+                          borderRadius: 8,
+                          cursor: 'pointer',
+                          border: `2px solid ${theme.text.warning}`,
+                          background: cardBg,
+                          color: isYxsRed(c.suit) ? '#dc2626' : theme.text.primary,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: 2,
+                          fontWeight: 700,
+                        }}
+                      >
+                        <span style={{ fontSize: 15 }}>{yxsSuitText(c.suit)}{yxsRankText(c.rank)}</span>
+                        <span style={{ fontSize: 13 }}>{YXS_CARD_META[c.kind].name}</span>
+                        <span style={{ fontSize: 10, color: theme.text.tertiary, fontWeight: 400 }}>{YXS_CATEGORY_LABEL[YXS_CARD_META[c.kind].category]}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {pending.remainingOrder.length > 0 ? (
+                    <div style={{ fontSize: 11, color: theme.text.secondary }}>
+                      你选完后，{pending.remainingOrder.map((id) => fmt(state.players[id].name)).join('、')} 将依次挑选。
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
+
               {pending.type === 'sanbanfu' ? (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <span style={{ fontSize: 13 }}>
-                    <strong>【三板斧】</strong>你的【杀】命中 {state.players[pending.targetId].name}，请选择效果：
+                    <strong>【三板斧】</strong>你的【杀】命中 {fmt(state.players[pending.targetId].name)}，请选择效果：
                   </span>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <Button variant="primary" onClick={() => setState((p) => respondYxsPrompt(p, 'extraDmg'))} label="本次伤害 +1" />
@@ -370,7 +640,7 @@ export default function YingxiongshaGame() {
               {pending.type === 'dodge' ? (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <span style={{ fontSize: 13 }}>
-                    <strong>{state.players[pending.sourceId].name}</strong> 对你打出【杀】（伤害 {pending.damage}，需出 {pending.needed - pending.dodgedSoFar} 张【闪】）
+                    <strong>{fmt(state.players[pending.sourceId].name)}</strong> 对你打出【杀】（伤害 {pending.damage}，需出 {pending.needed - pending.dodgedSoFar} 张【闪】）
                   </span>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {!pending.ignoreArmor && human.equip.armor?.kind === 'jadeRuyi' && !pending.usedJadeRuyi ? (
@@ -387,7 +657,7 @@ export default function YingxiongshaGame() {
               {pending.type === 'aoeSlash' ? (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <span style={{ fontSize: 13 }}>
-                    <strong>{state.players[pending.sourceId].name}</strong> 发动【烽火狼烟】，请打出【杀】抵挡：
+                    <strong>{fmt(state.players[pending.sourceId].name)}</strong> 发动【烽火狼烟】，请打出【杀】抵挡：
                   </span>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {hasNullify ? (
@@ -404,7 +674,7 @@ export default function YingxiongshaGame() {
               {pending.type === 'aoeDodge' ? (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <span style={{ fontSize: 13 }}>
-                    <strong>{state.players[pending.sourceId].name}</strong> 发动【万箭齐发】，请打出【闪】抵挡：
+                    <strong>{fmt(state.players[pending.sourceId].name)}</strong> 发动【万箭齐发】，请打出【闪】抵挡：
                   </span>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {hasNullify ? (
@@ -497,22 +767,52 @@ export default function YingxiongshaGame() {
                       >
                         {YXS_ERA_LABEL[p.hero.era]}
                       </span>
-                      <strong style={{ fontSize: 13 }}>{p.name}</strong>
+                      <strong style={{ fontSize: 13 }}>{nameMode === 'english' && !p.isHuman ? `${p.hero.name} · ${p.name}` : p.hero.name}</strong>
                     </div>
-                    <span
-                      style={{
-                        fontSize: 10,
-                        padding: '1px 6px',
-                        borderRadius: 99,
-                        background: teamBadgeBg,
-                        color: teamBadgeColor,
-                      }}
-                    >
-                      {p.roleRevealed ? YXS_ROLE_LABEL[p.role] : '暗置'}
-                    </span>
+                    {!p.roleRevealed && state.mode === 'five' ? (
+                      (() => {
+                        const guess = roleMarks[p.id];
+                        const meta = guess ? YXS_GUESS_META[guess] : null;
+                        return (
+                          <button
+                            type="button"
+                            title="点击标记猜测身份（忠臣/反贼/内奸）"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              cycleRoleMark(p.id);
+                            }}
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              padding: '1px 6px',
+                              borderRadius: 99,
+                              background: meta ? meta.bg : 'transparent',
+                              color: meta ? meta.color : theme.text.secondary,
+                              border: `1px dashed ${meta ? meta.color : theme.border.default}`,
+                              cursor: 'pointer',
+                              lineHeight: 1.4,
+                            }}
+                          >
+                            {meta ? meta.label : '暗置 · 标记'}
+                          </button>
+                        );
+                      })()
+                    ) : (
+                      <span
+                        style={{
+                          fontSize: 10,
+                          padding: '1px 6px',
+                          borderRadius: 99,
+                          background: teamBadgeBg,
+                          color: teamBadgeColor,
+                        }}
+                      >
+                        {YXS_ROLE_LABEL[p.role]}
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontSize: 12, color: theme.text.secondary }}>
-                    {p.hero.name}（{p.hero.skillName}）· 距 {dist}
+                    {p.hero.skillName} · 距 {dist}
                   </div>
                   <div style={{ fontSize: 12 }}>
                     <span style={{ color: '#dc2626' }}>{'♥'.repeat(Math.max(0, p.hp))}</span>
@@ -624,7 +924,7 @@ export default function YingxiongshaGame() {
                     ? '对局已结束。'
                     : state.phase === 'respond'
                       ? '请先完成上方响应操作。'
-                      : `等待 ${state.players[state.turn]?.name ?? ''} 行动…`}
+                      : `等待 ${fmt(state.players[state.turn]?.name)} 行动…`}
             </div>
 
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -686,7 +986,7 @@ export default function YingxiongshaGame() {
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>战报记录</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12, color: theme.text.secondary }}>
               {state.log.slice(0, 14).map((line, i) => (
-                <div key={i}>{line}</div>
+                <div key={i}>{fmt(line)}</div>
               ))}
             </div>
           </div>

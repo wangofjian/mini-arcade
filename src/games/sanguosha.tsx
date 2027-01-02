@@ -11,6 +11,7 @@ import { ImmersiveFrame } from '../mobile/ImmersiveFrame';
 import {
   SGS_CARD_META,
   SGS_EQUIP_SLOTS,
+  SGS_EQUIP_SLOT_LABEL,
   SGS_FACTION_LABEL,
   SGS_GENERALS,
   attackRange,
@@ -23,7 +24,6 @@ import {
   endSgsPlayPhase,
   getDistanceDetail,
   getPlayerRoleLabel,
-  getSelectableTargetCards,
   getTargetInvalidReason,
   handLimit,
   hasAnySlashCard,
@@ -34,6 +34,7 @@ import {
   rankText,
   resolveGuanxing,
   resolveSgsCardPick,
+  resolveSgsWuguPick,
   respondSgsPrompt,
   saveSgsState,
   stepAiSgsAction,
@@ -41,6 +42,7 @@ import {
   suitText,
   useSgsActiveSkill,
   type SgsCard,
+  type SgsCardZonePick,
   type SgsEquipSlot,
   type SgsFaction,
   type SgsMode,
@@ -113,6 +115,146 @@ function formatEquipShort(slot: SgsEquipSlot, card: SgsCard): string {
   return name;
 }
 
+const SGS_CATEGORY_LABEL: Record<string, string> = { basic: '基本牌', trick: '锦囊牌', delay: '延时锦囊', equip: '装备牌' };
+const SGS_SLOT_ICON: Record<SgsEquipSlot, string> = { weapon: '⚔', armor: '🛡', atkHorse: '🐎', defHorse: '🐎' };
+
+function ZonePickPanel({
+  target,
+  includeJudges,
+  cardBg,
+  onPick,
+}: {
+  target: SgsPlayer;
+  includeJudges: boolean;
+  cardBg: string;
+  onPick: (pick: SgsCardZonePick) => void;
+}) {
+  const theme = useGrokTheme();
+  const baseBtn: CSSProperties = {
+    minWidth: 64,
+    minHeight: 58,
+    padding: '6px 8px',
+    borderRadius: 8,
+    cursor: 'pointer',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    fontSize: 12,
+    fontWeight: 600,
+  };
+  const zoneTitle: CSSProperties = { fontSize: 12, fontWeight: 700, color: theme.text.secondary, marginBottom: 4 };
+  const row: CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap' };
+  const equips = SGS_EQUIP_SLOTS.filter((slot) => target.equip[slot]);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div>
+        <div style={zoneTitle}>手牌区（背面暗牌，共 {target.hand.length} 张）</div>
+        <div style={row}>
+          {target.hand.length === 0 ? <span style={{ fontSize: 12, color: theme.text.tertiary }}>无手牌</span> : null}
+          {target.hand.map((_, i) => (
+            <button
+              key={`hand-${i}`}
+              type="button"
+              aria-label={`选择第 ${i + 1} 张手牌（背面）`}
+              onClick={() => onPick({ zone: 'hand', index: i })}
+              style={{
+                ...baseBtn,
+                border: '1px solid #c7a15a',
+                background: 'repeating-linear-gradient(45deg, #7c2d12 0 6px, #9a3412 6px 12px)',
+                color: '#fde68a',
+              }}
+            >
+              <span style={{ fontSize: 20, lineHeight: 1 }}>🂠</span>
+              <span>手牌 {i + 1}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <div style={zoneTitle}>装备区（明牌）</div>
+        <div style={row}>
+          {equips.length === 0 ? <span style={{ fontSize: 12, color: theme.text.tertiary }}>无装备</span> : null}
+          {equips.map((slot) => {
+            const c = target.equip[slot]!;
+            return (
+              <button
+                key={slot}
+                type="button"
+                onClick={() => onPick({ zone: 'equip', slot })}
+                style={{ ...baseBtn, border: `1px solid ${theme.fill.accent}`, background: cardBg, color: isRedSuit(c.suit) ? '#dc2626' : theme.text.primary }}
+              >
+                <span>{SGS_SLOT_ICON[slot]} {suitText(c.suit)}{rankText(c.rank)}</span>
+                <span>{SGS_CARD_META[c.kind].name}</span>
+                <span style={{ fontSize: 10, color: theme.text.tertiary }}>{SGS_EQUIP_SLOT_LABEL[slot]}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {includeJudges ? (
+        <div>
+          <div style={zoneTitle}>判定区（明牌）</div>
+          <div style={row}>
+            {target.judges.length === 0 ? <span style={{ fontSize: 12, color: theme.text.tertiary }}>无判定牌</span> : null}
+            {target.judges.map((j) => (
+              <button
+                key={j.id}
+                type="button"
+                onClick={() => onPick({ zone: 'judge', cardId: j.id })}
+                style={{ ...baseBtn, border: `1px solid ${theme.fill.accent}`, background: cardBg, color: isRedSuit(j.suit) ? '#dc2626' : theme.text.primary }}
+              >
+                <span>{j.kind === 'lightning' ? '⚡' : '🎵'} {suitText(j.suit)}{rankText(j.rank)}</span>
+                <span>{SGS_CARD_META[j.kind].name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type SgsNameMode = 'general' | 'english';
+const SGS_NAME_MODE_KEY = 'sanguosha-name-mode';
+
+function loadSgsNameMode(): SgsNameMode {
+  try {
+    if (typeof localStorage === 'undefined') return 'general';
+    return localStorage.getItem(SGS_NAME_MODE_KEY) === 'english' ? 'english' : 'general';
+  } catch {
+    return 'general';
+  }
+}
+
+/** 按称呼模式格式化一段战报/提示文案（不改动存档里的原文）。 */
+function formatSgsNames(text: string | null | undefined, players: SgsPlayer[], mode: SgsNameMode): string {
+  if (!text) return '';
+  let out = text;
+  for (const p of players) {
+    if (p.isHuman || !p.name || p.name === p.general.name) continue;
+    const n = p.name;
+    const g = p.general.name;
+    if (mode === 'general') {
+      out = out.split(`${n}（${g}`).join(g);
+      out = out.split(`${n}·${g}`).join(g);
+      out = out.split(`${n}(${g}`).join(g);
+      out = out.split(n).join(g);
+    } else {
+      // 先把已带武将名的写法统一成「英文名(武将名)」，再用占位符保护，避免重复追加
+      const tag = `${n}(${g})`;
+      const ph = `\u0000${p.id}\u0000`;
+      out = out.split(`${n}（${g}）`).join(ph);
+      out = out.split(`${n}(${g})`).join(ph);
+      out = out.split(`${n}·${g}`).join(ph);
+      out = out.split(n).join(ph);
+      out = out.split(ph).join(tag);
+    }
+  }
+  return out;
+}
+
 function getStageLabel(state: SgsState): string {
   if (state.phase === 'over') return '已结束';
   if (state.phase === 'discard') return '弃牌阶段';
@@ -122,10 +264,19 @@ function getStageLabel(state: SgsState): string {
       return state.pending.action === 'dismantle' ? '拆桥选牌' : '顺手选牌';
     }
     if (state.pending?.type === 'fankui') return '反馈选牌';
+    if (state.pending?.type === 'wugu') return '五谷丰登选牌';
     return '响应中';
   }
   return '正在出牌';
 }
+
+type RoleGuess = 'loyalist' | 'rebel' | 'renegade';
+const ROLE_GUESS_ORDER: (RoleGuess | undefined)[] = [undefined, 'loyalist', 'rebel', 'renegade'];
+const ROLE_GUESS_META: Record<RoleGuess, { label: string; color: string; bg: string }> = {
+  loyalist: { label: '疑·忠臣', color: '#2563eb', bg: 'rgba(37, 99, 235, 0.12)' },
+  rebel: { label: '疑·反贼', color: '#dc2626', bg: 'rgba(220, 38, 38, 0.12)' },
+  renegade: { label: '疑·内奸', color: '#9333ea', bg: 'rgba(147, 51, 234, 0.12)' },
+};
 
 export default function SanguoshaGame() {
   const theme = useGrokTheme();
@@ -136,7 +287,29 @@ export default function SanguoshaGame() {
   const [skillMode, setSkillMode] = useState<'none' | 'huatuo' | 'liubeiGive' | 'sunquan'>('none');
   const [zhihengIds, setZhihengIds] = useState<number[]>([]);
   const [gxTopIds, setGxTopIds] = useState<number[]>([]);
+  const [nameMode, setNameMode] = useState<SgsNameMode>(() => loadSgsNameMode());
+  useEffect(() => {
+    try {
+      localStorage.setItem(SGS_NAME_MODE_KEY, nameMode);
+    } catch {
+      // ignore
+    }
+  }, [nameMode]);
+  const fmt = (text: string | null | undefined) => formatSgsNames(text, state.players, nameMode);
+  const seatNick = (p: SgsPlayer) => (nameMode === 'english' && !p.isHuman ? p.name : '');
   const [showGenerals, setShowGenerals] = useState(false);
+  const [roleMarks, setRoleMarks] = useState<Record<number, RoleGuess>>({});
+
+  const cycleRoleMark = (playerId: number) => {
+    setRoleMarks((prev) => {
+      const cur = prev[playerId];
+      const next = ROLE_GUESS_ORDER[(ROLE_GUESS_ORDER.indexOf(cur) + 1) % ROLE_GUESS_ORDER.length];
+      const copy = { ...prev };
+      if (next) copy[playerId] = next;
+      else delete copy[playerId];
+      return copy;
+    });
+  };
 
   useEffect(() => {
     saveSgsState(state);
@@ -192,6 +365,7 @@ export default function SanguoshaGame() {
   const startNew = (mode: SgsMode, generalId?: string) => {
     resetSelection();
     setShowGenerals(false);
+    setRoleMarks({});
     setState(createSgsMatch(mode, generalId ?? human.general.id));
   };
 
@@ -607,6 +781,38 @@ export default function SanguoshaGame() {
                 <span style={{ fontSize: 11, color: theme.text.tertiary }}>电脑回合快速跳过</span>
               )}
             </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: 11.5,
+                paddingTop: 5,
+                borderTop: `1px solid ${theme.border.default}`,
+                flexWrap: 'wrap',
+              }}
+            >
+              <span style={{ color: theme.text.secondary, fontWeight: 600 }}>称呼：</span>
+              {([['general', '仅武将名'], ['english', '英文名']] as Array<[SgsNameMode, string]>).map(([m, label]) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setNameMode(m)}
+                  style={{
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: `1px solid ${nameMode === m ? theme.fill.accent : theme.border.default}`,
+                    background: nameMode === m ? theme.fill.accent : 'transparent',
+                    color: nameMode === m ? '#fff' : theme.text.primary,
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
 
             {showGenerals ? (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))', gap: 6 }}>
@@ -671,7 +877,7 @@ export default function SanguoshaGame() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
               <span style={{ fontWeight: 700, color: dark ? '#fcd34d' : '#b45309' }}>
-                ▶ 当前回合：{curPlayer.name}（{curPlayer.general.name} · {getStageLabel(state)}）
+                ▶ 当前回合：{fmt(`${curPlayer.name}（${curPlayer.general.name}`)} · {getStageLabel(state)}）
               </span>
               <span style={{ fontSize: 11, color: theme.text.secondary }}>
                 第 {state.round} 轮 · 牌堆 {state.deck.length} · 弃牌 {state.discard.length}
@@ -679,7 +885,7 @@ export default function SanguoshaGame() {
             </div>
             <div style={{ fontSize: 12, color: theme.text.primary }}>
               <strong>最近动作：</strong>
-              {state.lastAction || state.log[0] || '对局开始'}
+              {fmt(state.lastAction || state.log[0]) || '对局开始'}
             </div>
           </div>
 
@@ -697,7 +903,7 @@ export default function SanguoshaGame() {
                 gap: 8,
               }}
             >
-              <strong>{state.winnerText}</strong>
+              <strong>{fmt(state.winnerText)}</strong>
               <Button variant="primary" onClick={() => startNew(state.mode)} label="再来一局" />
             </div>
           ) : null}
@@ -719,7 +925,7 @@ export default function SanguoshaGame() {
             >
               <span>
                 <strong>【{state.lastJudge.reason}】</strong>
-                {state.lastJudge.playerName}：{state.lastJudge.detail}
+                {fmt(state.lastJudge.playerName)}：{fmt(state.lastJudge.detail)}
               </span>
               <span
                 style={{
@@ -746,102 +952,154 @@ export default function SanguoshaGame() {
             >
               {pending.type === 'pickTargetCard' ? (() => {
                 const target = state.players[pending.targetId];
-                const options = getSelectableTargetCards(target, true);
                 const trickTitle = pending.action === 'dismantle' ? '过河拆桥' : '顺手牵羊';
                 return (
                   <>
                     <div style={{ fontSize: 13 }}>
-                      <strong>【{trickTitle}】</strong>请选择要{pending.action === 'dismantle' ? '弃置' : '顺走'}{' '}
-                      <strong>{target.name}（{target.general.name}）</strong> 的哪张牌：
+                      <strong>【{trickTitle}】</strong>请亲手点选要{pending.action === 'dismantle' ? '弃置' : '顺走'}{' '}
+                      <strong>{fmt(`${target.name}（${target.general.name}）`)}</strong> 的哪张牌（手牌为背面，点第几张即选第几张）：
                     </div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {options.map((opt, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setState((prev) => resolveSgsCardPick(prev, opt.pick))}
-                          style={{
-                            padding: '6px 10px',
-                            borderRadius: 8,
-                            cursor: 'pointer',
-                            border: `1px solid ${theme.fill.accent}`,
-                            background: cardBg,
-                            color: opt.card && isRedSuit(opt.card.suit) ? '#dc2626' : theme.text.primary,
-                            fontSize: 12,
-                            fontWeight: 600,
-                          }}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
+                    <ZonePickPanel
+                      target={target}
+                      includeJudges
+                      cardBg={cardBg}
+                      onPick={(pick) => setState((prev) => resolveSgsCardPick(prev, pick))}
+                    />
                   </>
                 );
               })() : null}
 
               {pending.type === 'fankui' ? (() => {
                 const src = state.players[pending.sourceId];
-                const options = getSelectableTargetCards(src, false);
                 return (
                   <>
                     <div style={{ fontSize: 13 }}>
-                      <strong>【反馈】</strong>你受到 <strong>{src.name}（{src.general.name}）</strong> 伤害，请选择获得对方 1 张牌：
+                      <strong>【反馈】</strong>你受到 <strong>{fmt(`${src.name}（${src.general.name}）`)}</strong> 伤害，请亲手点选获得对方 1 张牌：
                     </div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {options.map((opt, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setState((prev) => resolveSgsCardPick(prev, opt.pick))}
-                          style={{
-                            padding: '6px 10px',
-                            borderRadius: 8,
-                            cursor: 'pointer',
-                            border: `1px solid ${theme.fill.accent}`,
-                            background: cardBg,
-                            color: opt.card && isRedSuit(opt.card.suit) ? '#dc2626' : theme.text.primary,
-                            fontSize: 12,
-                            fontWeight: 600,
-                          }}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
+                    <ZonePickPanel
+                      target={src}
+                      includeJudges={false}
+                      cardBg={cardBg}
+                      onPick={(pick) => setState((prev) => resolveSgsCardPick(prev, pick))}
+                    />
+                    <div>
                       <Button variant="quiet" onClick={() => setState((prev) => resolveSgsCardPick(prev, 'skip'))} label="放弃反馈" />
                     </div>
                   </>
                 );
               })() : null}
 
+              {pending.type === 'wugu' ? (
+                <>
+                  <div style={{ fontSize: 14, fontWeight: 700 }}>
+                    五谷丰登 · 请从明牌中挑选 1 张
+                    <span style={{ fontSize: 12, fontWeight: 400, color: theme.text.secondary }}>
+                      （{fmt(state.players[pending.sourceId].name)} 打出，剩余 {pending.pool.length} 张）
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {pending.pool.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setState((prev) => resolveSgsWuguPick(prev, c.id))}
+                        style={{
+                          minWidth: 72,
+                          minHeight: 70,
+                          padding: '6px 8px',
+                          borderRadius: 8,
+                          cursor: 'pointer',
+                          border: `2px solid ${theme.fill.accent}`,
+                          background: cardBg,
+                          color: isRedSuit(c.suit) ? '#dc2626' : theme.text.primary,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: 2,
+                          fontWeight: 700,
+                        }}
+                      >
+                        <span style={{ fontSize: 15 }}>{suitText(c.suit)}{rankText(c.rank)}</span>
+                        <span style={{ fontSize: 13 }}>{SGS_CARD_META[c.kind].name}</span>
+                        <span style={{ fontSize: 10, color: theme.text.tertiary, fontWeight: 400 }}>{SGS_CATEGORY_LABEL[SGS_CARD_META[c.kind].category]}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {pending.remainingOrder.length > 0 ? (
+                    <div style={{ fontSize: 11, color: theme.text.secondary }}>
+                      你选完后，{pending.remainingOrder.map((id) => fmt(state.players[id].name)).join('、')} 将依次挑选。
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
+
               {pending.type === 'guanxing' ? (
                 <>
                   <div style={{ fontSize: 13 }}>
-                    <strong>【观星】</strong>点击卡牌切换「留牌堆顶 / 置牌堆底」，然后确认：
+                    <strong>【观星】</strong>牌堆顶翻出 {pending.cards.length} 张牌，逐张选择「放牌堆顶」或「放牌堆底」，然后确认：
                   </div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    {pending.cards.map((c) => {
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'stretch' }}>
+                    {pending.cards.map((c, i) => {
                       const onTop = gxTopIds.includes(c.id);
                       return (
-                        <button
+                        <div
                           key={c.id}
-                          type="button"
-                          onClick={() =>
-                            setGxTopIds((prev) => (prev.includes(c.id) ? prev.filter((id) => id !== c.id) : [...prev, c.id]))
-                          }
                           style={{
-                            padding: '6px 10px',
+                            padding: '6px 8px',
                             borderRadius: 8,
-                            cursor: 'pointer',
                             border: `1px solid ${onTop ? theme.fill.accent : theme.border.default}`,
                             background: cardBg,
-                            color: isRedSuit(c.suit) ? '#dc2626' : theme.text.primary,
-                            fontSize: 12,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 4,
+                            alignItems: 'center',
                           }}
                         >
-                          {cardLabel(c)} · {onTop ? '留顶' : '置底'}
-                        </button>
+                          <span style={{ fontSize: 13, fontWeight: 700, color: isRedSuit(c.suit) ? '#dc2626' : theme.text.primary }}>
+                            {cardLabel(c)}
+                          </span>
+                          <span style={{ fontSize: 10, color: theme.text.tertiary }}>第 {i + 1} 张 · 当前：{onTop ? '放牌堆顶' : '放牌堆底'}</span>
+                          <div style={{ display: 'flex', gap: 4 }}>
+                            <button
+                              type="button"
+                              onClick={() => setGxTopIds((prev) => (prev.includes(c.id) ? prev : [...prev, c.id]))}
+                              style={{
+                                padding: '4px 8px',
+                                borderRadius: 6,
+                                cursor: 'pointer',
+                                fontSize: 12,
+                                border: `1px solid ${onTop ? theme.fill.accent : theme.border.default}`,
+                                background: onTop ? theme.fill.accent : 'transparent',
+                                color: onTop ? '#fff' : theme.text.primary,
+                              }}
+                            >
+                              放牌堆顶
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setGxTopIds((prev) => prev.filter((id) => id !== c.id))}
+                              style={{
+                                padding: '4px 8px',
+                                borderRadius: 6,
+                                cursor: 'pointer',
+                                fontSize: 12,
+                                border: `1px solid ${!onTop ? theme.fill.accent : theme.border.default}`,
+                                background: !onTop ? theme.fill.accent : 'transparent',
+                                color: !onTop ? '#fff' : theme.text.primary,
+                              }}
+                            >
+                              放牌堆底
+                            </button>
+                          </div>
+                        </div>
                       );
                     })}
+                  </div>
+                  <div style={{ fontSize: 11, color: theme.text.secondary }}>
+                    放牌堆顶（从上到下）：{pending.cards.filter((c) => gxTopIds.includes(c.id)).map(cardLabel).join('、') || '无'}；置底：
+                    {pending.cards.filter((c) => !gxTopIds.includes(c.id)).map(cardLabel).join('、') || '无'}
+                  </div>
+                  <div>
                     <Button
                       variant="primary"
                       onClick={() => setState((prev) => resolveGuanxing(prev, gxTopIds))}
@@ -854,7 +1112,7 @@ export default function SanguoshaGame() {
               {pending.type === 'dodge' ? (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <span style={{ fontSize: 13 }}>
-                    <strong>{state.players[pending.sourceId].name}</strong> 对你打出【杀】（需出 {pending.needed - pending.dodgedSoFar} 张【闪】）
+                    <strong>{fmt(state.players[pending.sourceId].name)}</strong> 对你打出【杀】（需出 {pending.needed - pending.dodgedSoFar} 张【闪】）
                   </span>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {human.equip.armor?.kind === 'eightDiagram' && !pending.usedEightDiagram ? (
@@ -871,7 +1129,7 @@ export default function SanguoshaGame() {
               {pending.type === 'bladeChase' ? (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <span style={{ fontSize: 13 }}>
-                    <strong>【青龙偃月刀】</strong>你的【杀】被 {state.players[pending.targetId].name} 闪避，是否再追出一张【杀】？
+                    <strong>【青龙偃月刀】</strong>你的【杀】被 {fmt(state.players[pending.targetId].name)} 闪避，是否再追出一张【杀】？
                   </span>
                   <div style={{ display: 'flex', gap: 6 }}>
                     <Button variant="primary" onClick={() => setState((p) => respondSgsPrompt(p, 'play'))} label="追杀" />
@@ -883,7 +1141,7 @@ export default function SanguoshaGame() {
               {pending.type === 'aoeSlash' ? (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <span style={{ fontSize: 13 }}>
-                    <strong>{state.players[pending.sourceId].name}</strong> 发动【南蛮入侵】，请打出【杀】抵挡：
+                    <strong>{fmt(state.players[pending.sourceId].name)}</strong> 发动【南蛮入侵】，请打出【杀】抵挡：
                   </span>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {hasNullify ? (
@@ -900,7 +1158,7 @@ export default function SanguoshaGame() {
               {pending.type === 'aoeDodge' ? (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <span style={{ fontSize: 13 }}>
-                    <strong>{state.players[pending.sourceId].name}</strong> 发动【万箭齐发】，请打出【闪】抵挡：
+                    <strong>{fmt(state.players[pending.sourceId].name)}</strong> 发动【万箭齐发】，请打出【闪】抵挡：
                   </span>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {hasNullify ? (
@@ -994,19 +1252,48 @@ export default function SanguoshaGame() {
                 >
                   {/* 顶部状态徽章行 */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                    <span
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        padding: '1px 5px',
-                        borderRadius: 4,
-                        background: teamBadgeColor ?? (p.roleRevealed ? (p.role === 'lord' ? '#d97706' : dark ? '#334155' : '#e2e8f0') : 'transparent'),
-                        color: teamBadgeColor || (p.roleRevealed && p.role === 'lord') ? '#fff' : theme.text.secondary,
-                        border: !teamBadgeColor && !p.roleRevealed ? `1px dashed ${theme.border.default}` : 'none',
-                      }}
-                    >
-                      {p.roleRevealed ? getPlayerRoleLabel(state.mode, p) : '身份未知'}
-                    </span>
+                    {!teamBadgeColor && !p.roleRevealed ? (
+                      (() => {
+                        const guess = roleMarks[p.id];
+                        const meta = guess ? ROLE_GUESS_META[guess] : null;
+                        return (
+                          <button
+                            type="button"
+                            title="点击标记猜测身份（忠臣/反贼/内奸）"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              cycleRoleMark(p.id);
+                            }}
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              padding: '1px 6px',
+                              borderRadius: 4,
+                              background: meta ? meta.bg : 'transparent',
+                              color: meta ? meta.color : theme.text.secondary,
+                              border: `1px dashed ${meta ? meta.color : theme.border.default}`,
+                              cursor: 'pointer',
+                              lineHeight: 1.4,
+                            }}
+                          >
+                            {meta ? meta.label : '身份未知 · 标记'}
+                          </button>
+                        );
+                      })()
+                    ) : (
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '1px 5px',
+                          borderRadius: 4,
+                          background: teamBadgeColor ?? (p.role === 'lord' ? '#d97706' : dark ? '#334155' : '#e2e8f0'),
+                          color: teamBadgeColor || p.role === 'lord' ? '#fff' : theme.text.secondary,
+                        }}
+                      >
+                        {getPlayerRoleLabel(state.mode, p)}
+                      </span>
+                    )}
                     {isCur ? (
                       <span
                         style={{
@@ -1063,7 +1350,7 @@ export default function SanguoshaGame() {
                         </strong>
                       </div>
                       <div style={{ fontSize: 11, color: theme.text.secondary, display: 'flex', justifyContent: 'space-between', marginTop: 1 }}>
-                        <span>{p.name}</span>
+                        <span>{seatNick(p)}</span>
                         <span>手牌 {p.hand.length}</span>
                       </div>
                       <div style={{ fontSize: 11.5, marginTop: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1295,7 +1582,7 @@ export default function SanguoshaGame() {
                     ? '对局已结束。'
                     : state.phase === 'respond'
                       ? '请先完成上方响应操作。'
-                      : `等待 ${curPlayer.name}（${curPlayer.general.name}）出牌…`}
+                      : `等待 ${fmt(`${curPlayer.name}（${curPlayer.general.name}）`)}出牌…`}
             </div>
 
             {/* 手牌列表 */}
@@ -1367,7 +1654,7 @@ export default function SanguoshaGame() {
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>战报记录</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11.5, color: theme.text.secondary }}>
               {state.log.slice(0, 18).map((line, i) => (
-                <div key={i}>{line}</div>
+                <div key={i}>{fmt(line)}</div>
               ))}
             </div>
           </div>
