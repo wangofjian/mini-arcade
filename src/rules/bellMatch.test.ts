@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBellMatch, flipCard, fruitTotals, ringBell, ringingFruit } from './bellMatch';
 
-describe('抢铃配对', () => {
+describe('德国心脏病', () => {
   it('牌组含五种水果各 1–5 点各两张', () => {
     const s = createBellMatch('ai', 1, 1);
     expect(s.deck.length).toBe(50);

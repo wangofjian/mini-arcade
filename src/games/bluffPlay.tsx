@@ -56,8 +56,8 @@ export default function BluffPlay() {
   const hand = s.players[s.turn]?.hand ?? [];
 
   return (
-    <Page title="质疑出牌" width="wide" lang="zh-Hans"
-      summary="骗子酒馆思路简化：声明打出目标牌，下家相信或质疑。空牌可冒充目标。无饮酒，用生命值淘汰。">
+    <Page title="骗子酒馆" width="wide" lang="zh-Hans"
+      summary="简化骗子酒馆：声明打出目标牌，下家相信或质疑。空牌可冒充目标。无饮酒，用生命值淘汰。">
       <ImmersiveFrame layout="banded" scrollStage
         intro={<Text>手机可点「全屏游玩」。传手机时先隐藏手牌。空牌可冒充本局目标牌。</Text>}
         hudStats={<span>目标 {BP_FACES[s.target]} · {s.winner !== null ? s.players[s.winner].name + ' 获胜' : s.players.map((p) => p.name + p.lives).join(' ')}</span>}

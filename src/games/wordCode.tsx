@@ -37,8 +37,8 @@ export default function WordCode() {
   );
 
   return (
-    <Page title="词语暗号" width="wide" lang="zh-Hans"
-      summary="行动代号思路的同机传手机：5×5 词板，红蓝队长给线索，队员猜词。猜到刺客立即失败。原创中文词库。">
+    <Page title="行动代号" width="wide" lang="zh-Hans"
+      summary="同机传手机版行动代号：5×5 词板，红蓝队长给线索，队员猜词。猜到刺客立即失败。">
       <ImmersiveFrame layout="banded" scrollStage
         intro={<Text>手机可点「全屏游玩」。队长看颜色图时请遮罩或避开队员；队员猜词时不要让队长代点。</Text>}
         hudStats={<span>{s ? (s.winner ? campLabel(s.winner) + '胜' : campLabel(s.turn) + '行动 · 红' + s.redLeft + ' 蓝' + s.blueLeft) : '未开局'}</span>}

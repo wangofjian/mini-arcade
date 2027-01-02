@@ -1,4 +1,4 @@
-/** 六角拓荒（卡坦岛思路的紧凑 7 块六角岛屿桌游）纯规则模块。 */
+/** 卡坦岛（卡坦岛思路的紧凑 7 块六角岛屿桌游）纯规则模块。 */
 
 import { isArr, isBool, isInt, isObj, isStr, isStrArr, oneOf } from './matchSave';
 
@@ -403,7 +403,7 @@ function updateLongestRoadAndWin(state: HsState): HsState {
         ...next,
         phase: 'over',
         winner: p.id,
-        winReason: `${p.name} 达到 ${vp} 胜利分，赢得六角拓荒！`,
+        winReason: `${p.name} 达到 ${vp} 胜利分，赢得卡坦岛！`,
         log: pushLog(next.log, `${p.name} 率先达到 ${vp} 分获胜！`),
       };
     }

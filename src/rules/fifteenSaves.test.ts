@@ -159,7 +159,7 @@ describe('十五款存档保存与恢复', () => {
     expect(r).toEqual({ state: s1, history: [s0], mode: 'ai', level: 'medium', human: 0 });
   });
 
-  it('拦路棋：棋局、撤销记录与设置', () => {
+  it('步步为营：棋局、撤销记录与设置', () => {
     const { s0, s1 } = wallMid();
     const r = roundTrip(FIFTEEN_SAVE_KEYS.wallPath, { state: s1, history: [s0], mode: 'two', level: 'easy', human: 0 }, validateWallPathSave);
     expect(r).toEqual({ state: s1, history: [s0], mode: 'two', level: 'easy', human: 0 });
@@ -181,7 +181,7 @@ describe('十五款存档保存与恢复', () => {
     expect(r).toEqual({ state, mode: 'pass', count: 4 });
   });
 
-  it('骰子停手：掷骰选配对后的对局', () => {
+  it('欲罢不能：掷骰选配对后的对局', () => {
     let state = rollDiceStop(createDiceStop('local', 3, 5));
     const opt = pairingOptions(state)[0];
     if (opt) state = choosePairing(state, opt.index) ?? state;
@@ -204,7 +204,7 @@ describe('十五款存档保存与恢复', () => {
     expect(roundTrip(FIFTEEN_SAVE_KEYS.planeStrike, solo, validatePlaneStrikeSave)).toEqual(solo);
   });
 
-  it('数字推理：对局、玩法与难度', () => {
+  it('达芬奇密码：对局、玩法与难度', () => {
     let state = autoPlaceJokers(createDeduce('two', 9));
     state = beginTurnView(state);
     if (state.phase === 'guess' && !state.players[state.turn].drawn && state.pile.length) state = drawTile(state);
@@ -212,7 +212,7 @@ describe('十五款存档保存与恢复', () => {
     expect(r).toEqual({ state, mode: 'two', level: 'easy' });
   });
 
-  it('传手机发词：本局与设置', () => {
+  it('谁是卧底：本局与设置', () => {
     const state = spyGame();
     const save = {
       state, count: 5, names: defaultNames(5), spies: 1, blanks: 0, useCustom: false, customA: '', customB: '', used: state.usedPairs, seed: 7,
@@ -303,7 +303,7 @@ describe('十五款损坏存档兜底', () => {
 });
 
 describe('隐藏信息类恢复时的隐私遮罩', () => {
-  it('传手机发词：看词页恢复时退回交接页', () => {
+  it('谁是卧底：看词页恢复时退回交接页', () => {
     const s = spyGame();
     expect(s.phase).toBe('handoff');
     const revealed = revealWord(s);
@@ -343,7 +343,7 @@ describe('隐藏信息类恢复时的隐私遮罩', () => {
     expect(planeNeedsMaskOnRestore({ ...base, started: false, phase: 'battle' })).toBe(false);
   });
 
-  it('数字推理：同机双人亮手牌阶段需要遮罩，交接与人机不需要', () => {
+  it('达芬奇密码：同机双人亮手牌阶段需要遮罩，交接与人机不需要', () => {
     const two = autoPlaceJokers(createDeduce('two', 5));
     if (two.phase === 'handover') {
       expect(deduceNeedsMaskOnRestore(two)).toBe(false);

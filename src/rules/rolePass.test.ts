@@ -4,7 +4,7 @@ import {
   startRolePass, validateRoles,
 } from './rolePass';
 
-describe('传手机发身份', () => {
+describe('狼人杀', () => {
   it('校验人数与狼人不超额', () => {
     expect(validateRoles(3, recommendRoles(3))).toMatch(/4 到 10/);
     expect(validateRoles(6, ['wolf', 'wolf', 'wolf', 'villager', 'villager', 'seer'])).toMatch(/狼人/);

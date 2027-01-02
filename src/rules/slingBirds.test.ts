@@ -8,7 +8,7 @@ import {
 } from './slingBirds';
 import { SP_SLING } from './slingPhysics';
 
-describe('弹弓飞鸟', () => {
+describe('愤怒的小鸟', () => {
   it('关卡数量与发射进入飞行', () => {
     expect(SBIRD_LEVEL_COUNT).toBe(8);
     let m = createSbirdMatch(0);

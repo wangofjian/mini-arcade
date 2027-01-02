@@ -66,7 +66,7 @@ export default function DeepShaft() {
   }, []);
   const hold = (dir: 'left' | 'right', v: boolean) => { keys.current[dir] = v; applyInput(); };
   return (
-    <Page title="百层深井" summary="平台上升，左右走位往下踩。顶部有刺，踩空或踩刺结束。" width="wide" lang="zh-Hans">
+    <Page title="是男人就下100层" summary="平台上升，左右走位往下踩。顶部有刺，踩空或踩刺结束。" width="wide" lang="zh-Hans">
       <ImmersiveFrame layout="banded" stageRef={stageRef} focusRef={canvas}
         intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。竖井往下走，平台一直上升。别被顶到刺上。</p>}
         hudStats={<><span>{hud.floor} 层</span><span>最佳 {hud.best}</span></>}
@@ -83,7 +83,7 @@ export default function DeepShaft() {
         </div>}
         help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>左右移动 · 普通/传送带/弹簧/刺/窄板 · 最高层保存在本机</p>}
       >
-        <canvas ref={canvas} width={DS_W} height={DS_H} tabIndex={0} aria-label="百层深井"
+        <canvas ref={canvas} width={DS_W} height={DS_H} tabIndex={0} aria-label="是男人就下100层"
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default } : { width: '100%', maxWidth: DS_W, height: 'auto', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default }} />
       </ImmersiveFrame>
     </Page>

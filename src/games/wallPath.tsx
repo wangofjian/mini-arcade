@@ -100,7 +100,7 @@ export default function WallPath() {
   const tabBtn = (on: boolean) => ({ minHeight: 44, padding: '6px 12px', borderRadius: 8, border: on ? '3px solid #f0c14b' : '2px solid #9aa7ad', background: on ? '#fff6d6' : '#fff', color: '#1b2a32', fontWeight: 700, cursor: 'pointer' });
 
   return (
-    <Page title="拦路棋" width="wide" lang="zh-Hans" summary="9×9 点阵：走一步或放一面墙挡住对方，先到达对面一边者胜。每人 10 面墙。可人机或同机双人。">
+    <Page title="步步为营" width="wide" lang="zh-Hans" summary="9×9 点阵：走一步或放一面墙挡住对方，先到达对面一边者胜。每人 10 面墙。可人机或同机双人。">
       <ImmersiveFrame layout="banded" scrollStage
         intro={<Text>手机可点「全屏游玩」。走子时点高亮格；放墙时先选横墙或竖墙，点墙槽预览，再确认。</Text>}
         hudStats={<span>{status}</span>}
@@ -128,7 +128,7 @@ export default function WallPath() {
             </div>
           ) : null}
           <p style={{ fontSize: 13, margin: '2px 0 6px' }}>红方剩 {s.wallsLeft[0]} 面墙 · 蓝方剩 {s.wallsLeft[1]} 面墙</p>
-          <svg viewBox={'0 0 ' + SIZE + ' ' + SIZE} width="100%" role="img" aria-label="拦路棋棋盘" style={{ display: 'block', touchAction: 'manipulation', background: '#d8b98a', borderRadius: 10 }}>
+          <svg viewBox={'0 0 ' + SIZE + ' ' + SIZE} width="100%" role="img" aria-label="步步为营棋盘" style={{ display: 'block', touchAction: 'manipulation', background: '#d8b98a', borderRadius: 10 }}>
             <rect x={PAD} y={PAD} width={9 * CELL + 8 * GAP} height={CELL} fill="#cfe3f7" opacity={0.55} />
             <rect x={PAD} y={PAD + 8 * STEP} width={9 * CELL + 8 * GAP} height={CELL} fill="#f6cfcf" opacity={0.6} />
             {Array.from({ length: 81 }, (_, i) => {

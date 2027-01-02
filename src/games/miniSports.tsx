@@ -76,8 +76,8 @@ export default function MiniSports() {
   void nowTick;
 
   return (
-    <Page title="迷你运动会" width="wide" lang="zh-Hans"
-      summary="胡闹运动会思路的超短派对合集：反应灯、比大小、停表手。同机 2–4 人或人对电脑，累计总分排名。">
+    <Page title="胡闹运动会" width="wide" lang="zh-Hans"
+      summary="超短派对小游戏合集：反应灯、比大小、停表手。同机 2–4 人或人对电脑，累计总分排名。">
       <ImmersiveFrame layout="banded" scrollStage
         intro={<Text>手机可点「全屏游玩」。三个小项目轮流计分，不是大型体育游戏。</Text>}
         hudStats={<span>{s.players.map((p) => p.name + p.score).join(' · ')}</span>}

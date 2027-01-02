@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BP_FACES, beginView, challengeClaim, createBluffPlay, playClaim, trustClaim } from './bluffPlay';
 
-describe('质疑出牌', () => {
+describe('骗子酒馆', () => {
   it('开局发 5 张，目标为实体牌', () => {
     const s = createBluffPlay('ai', 1, 11);
     expect(s.players).toHaveLength(2);

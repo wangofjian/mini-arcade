@@ -1,4 +1,4 @@
-/** 街巷快送：俯视小街区接客送达，越快越多钱（原创街区与客人，非开放世界）。 */
+/** 疯狂出租车：俯视小街区接客送达，越快越多钱（原创街区与客人，非开放世界）。 */
 
 import { parseLevelSave, type LevelSave } from './progressSave';
 

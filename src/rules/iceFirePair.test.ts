@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createIfLevel, ifMove, startIf } from './iceFirePair';
 
-describe('冰火双人', () => {
+describe('森林冰火人', () => {
   it('第一关可走到出口', () => {
     let s = startIf(createIfLevel(0));
     for (let i = 0; i < 20; i++) {

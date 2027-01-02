@@ -122,7 +122,7 @@ export default function GemCraft() {
 
   return (
     <Page
-      title="宝石工坊"
+      title="璀璨宝石"
       width="wide"
       lang="zh-Hans"
       summary="收集五色宝石筹码，购置三阶发展卡攒永久减免、迎贵族来访，率先达 15 分获胜。"

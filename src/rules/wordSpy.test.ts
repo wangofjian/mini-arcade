@@ -5,7 +5,7 @@ import {
 
 const names = (n: number) => Array.from({ length: n }, (_, i) => (i + 1) + '号');
 
-describe('传手机发词', () => {
+describe('谁是卧底', () => {
   it('内置不少于 40 组不同的词对', () => {
     expect(WORD_PAIRS.length).toBeGreaterThanOrEqual(40);
     const keys = new Set(WORD_PAIRS.map((p) => [p.a, p.b].sort().join('/')));

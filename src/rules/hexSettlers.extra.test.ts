@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bankTradeRate, buyDevCard, createHexSettlers, HS_COSTS, hasResources } from './hexSettlers';
 
-describe('六角拓荒加深', () => {
+describe('卡坦岛加深', () => {
   it('默认银行汇率为 4，可购买发展卡', () => {
     let s = createHexSettlers('ai', 3, 42);
     expect(bankTradeRate(s, 0, 'wood')).toBe(4);

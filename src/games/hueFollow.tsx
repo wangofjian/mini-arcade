@@ -81,9 +81,9 @@ export default function HueFollow() {
   const top = s.discard[s.discard.length - 1];
 
   return (
-    <Page title="花色出牌" width="wide" lang="zh-Hans" summary="跟当前花色或点数出牌。有跳过、转向和加摸两张，也可出换色牌指定新花色。可对人机或同机轮流。">
+    <Page title="UNO" width="wide" lang="zh-Hans" summary="跟当前花色或点数出牌。有跳过、转向和加摸两张，也可出换色牌指定新花色。可对人机或同机轮流。">
       <ImmersiveFrame layout="banded" scrollStage
-        intro={<Text>手机可点「全屏游玩」。点手牌再点出牌；对不上就摸一张。两人局里转向也视为跳过。不含商标玩法名称。</Text>}
+        intro={<Text>手机可点「全屏游玩」。点手牌再点出牌；对不上就摸一张。两人局里转向也视为跳过。</Text>}
         hudStats={<span>{s.winner !== null ? names[s.winner] + '胜出' : names[s.turn] + '出牌 · 当前' + HUE_LABEL[s.currentHue]}</span>}
         hudActions={controls}
         pageActions={controls}

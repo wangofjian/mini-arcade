@@ -59,7 +59,7 @@ export default function WordSpy() {
   const controls = <Button label="回到设置" onClick={backToSetup} disabled={!s} />;
 
   return (
-    <Page title="传手机发词" width="wide" lang="zh-Hans" summary="一部手机轮流看词的聚会推理：3 到 10 人，可设卧底与白板。看完后发言描述，投票淘汰，自动判定胜负。">
+    <Page title="谁是卧底" width="wide" lang="zh-Hans" summary="一部手机轮流看词的聚会推理：3 到 10 人，可设卧底与白板。看完后发言描述，投票淘汰，自动判定胜负。">
       <ImmersiveFrame layout="banded" scrollStage
         intro={<Text>手机可点「全屏游玩」。发词时请只让当前这位看屏幕，看完点隐藏再传给下一位。</Text>}
         hudStats={<span>{s ? (s.phase === 'over' ? '本局结束' : '存活 ' + s.players.filter((p) => p.alive).length + ' 人') : '设置人数与身份'}</span>}

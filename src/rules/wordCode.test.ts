@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WORD_BANK, createWordCode, endGuessTurn, guessCell, submitClue } from './wordCode';
 
-describe('词语暗号', () => {
+describe('行动代号', () => {
   it('词库不少于 80 个', () => {
     expect(WORD_BANK.length).toBeGreaterThanOrEqual(80);
     expect(new Set(WORD_BANK).size).toBe(WORD_BANK.length);

@@ -7,7 +7,7 @@ function mem(): StorageLike {
   return { getItem(k){return d[k]??null;}, setItem(k,v){d[k]=String(v);} };
 }
 
-describe('彩珠轨道', () => {
+describe('祖玛', () => {
   it('存档与三联消除', () => {
     const m = mem();
     saveOtBest(50, m);

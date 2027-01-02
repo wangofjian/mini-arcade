@@ -79,7 +79,7 @@ export default function StickBrawl() {
   }, [level]);
   const hold = (k: keyof typeof keys.current, v: boolean) => { keys.current[k] = v; apply(); };
   return (
-    <Page title="火柴格斗" summary="横版火柴人近战，打倒一波波敌人过关。" width="wide" lang="zh-Hans">
+    <Page title="闪客快打" summary="横版火柴人近战，打倒一波波敌人过关。" width="wide" lang="zh-Hans">
       <ImmersiveFrame layout="banded" stageRef={stageRef} focusRef={canvas}
         intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。左右移动，跳，出拳。手机用下方按钮。</p>}
         hudStats={<><span>HP {hud.hp}</span><span>波 {hud.wave}</span></>}
@@ -107,7 +107,7 @@ export default function StickBrawl() {
         </>}
         help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>A/D 移动，空格跳，J 攻击 · 关卡进度保存在本机</p>}
       >
-        <canvas ref={canvas} width={SB_W} height={SB_H} tabIndex={0} aria-label="火柴格斗"
+        <canvas ref={canvas} width={SB_W} height={SB_H} tabIndex={0} aria-label="闪客快打"
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default } : { width: '100%', maxWidth: SB_W, height: 'auto', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default }} />
       </ImmersiveFrame>
     </Page>

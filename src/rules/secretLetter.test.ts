@@ -3,7 +3,7 @@ import {
   beginTurn, chooseGuess, chooseTarget, createSecretLetter, drawForTurn, playCard, playableCards,
 } from './secretLetter';
 
-describe('密信推理', () => {
+describe('情书', () => {
   it('二人先到 7 分，发牌后进入回合', () => {
     const s = createSecretLetter('ai', 1, 100);
     expect(s.players).toHaveLength(2);

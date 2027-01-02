@@ -26,7 +26,7 @@ function memStorage() {
   };
 }
 
-describe('环城地产（cityTycoon）规则', () => {
+describe('大富翁（cityTycoon）规则', () => {
   it('棋盘固定 20 格，初始化资金与空地状态正确', () => {
     expect(CT_TILES).toHaveLength(20);
     const s = createCityTycoon('ai', 3, 2400, 100);

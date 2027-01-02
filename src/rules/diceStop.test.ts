@@ -8,7 +8,7 @@ function st(dice: number[], extra: Partial<DsState> = {}): DsState {
   return { ...createDiceStop('local', 2, 1), dice, phase: 'pair', ...extra };
 }
 
-describe('骰子停手', () => {
+describe('欲罢不能', () => {
   it('列高按经典分布', () => {
     expect([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((c) => DS_HEIGHT[c])).toEqual([3, 5, 7, 9, 11, 13, 11, 9, 7, 5, 3]);
   });

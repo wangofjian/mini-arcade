@@ -1,4 +1,4 @@
-/** 彩珠轨道：沿轨道前进的彩珠，发射同色三联消除。 */
+/** 祖玛：沿轨道前进的彩珠，发射同色三联消除。 */
 import { isInt, isObj, readMatchSave, writeMatchSave } from './matchSave';
 import type { StorageLike } from './progressSave';
 

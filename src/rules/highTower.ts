@@ -1,4 +1,4 @@
-/** 百层高塔：左右移动加跳跃，一层层往上爬。 */
+/** 是男人就上100层：左右移动加跳跃，一层层往上爬。 */
 import { isInt, isObj, readMatchSave, writeMatchSave } from './matchSave';
 import type { StorageLike } from './progressSave';
 

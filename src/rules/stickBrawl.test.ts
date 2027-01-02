@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createSbLevel, setSbInput, startSb, stepSb } from './stickBrawl';
 
-describe('火柴格斗', () => {
+describe('闪客快打', () => {
   it('开局出敌，攻击可扣血', () => {
     let s = startSb(createSbLevel(0));
     expect(s.enemies.length).toBeGreaterThan(0);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHgLevel, hgBuy, hgLeaveShop } from './hookGold';
 
-describe('挂钩淘金商店', () => {
+describe('黄金矿工商店', () => {
   it('商店可购买怀表并带入下一关', () => {
     let s = createHgLevel(0, 500);
     s = { ...s, phase: 'shop', coins: 500, buffs: { extraTime: 0, strength: 0, lucky: 0, bombs: 0 } };

@@ -7,7 +7,7 @@ function mem(): StorageLike {
   return { getItem(k) { return data[k] ?? null; }, setItem(k, v) { data[k] = String(v); } };
 }
 
-describe('百层深井', () => {
+describe('是男人就下100层', () => {
   it('存档与基本下落', () => {
     expect(parseDsSave({})).toBeNull();
     const m = mem();

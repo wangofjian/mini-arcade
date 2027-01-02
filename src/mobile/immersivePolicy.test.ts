@@ -25,7 +25,7 @@ describe('immersive policy covers the catalog', () => {
     const slugs = allEntries.map((g) => g.slug).sort();
     const policySlugs = Object.keys(IMMERSIVE_POLICY).sort();
     expect(policySlugs).toEqual(slugs);
-    expect(slugs).toHaveLength(109);
+    expect(slugs).toHaveLength(117);
   });
 
   it('only TinyLang skips fullscreen', () => {

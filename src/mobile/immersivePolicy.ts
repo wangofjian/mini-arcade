@@ -290,11 +290,11 @@ export const IMMERSIVE_POLICY: Record<string, GameImmersivePolicy> = {
       down: { mode: 'hold', mapsTo: '↓ / S 制动' },
     },
     actions: [
-      { label: '漂', mapsTo: '空格 / Shift 按住腰移', mode: 'hold' },
+      { label: '漂', mapsTo: '空格 / Shift 按住漂移', mode: 'hold' },
       { label: '氮', mapsTo: 'J / N 氮气', mode: 'hold' },
       { label: '道', mapsTo: 'F 使用机油或护盾', mode: 'hold' },
     ],
-    notes: '建议横屏；可同时按转向、加速与腰移。',
+    notes: '建议横屏；可同时按转向、加速与漂移。',
   },
   'tactic-sketch': { kind: 'touch', layout: 'banded', logical: { w: 960, h: 540 }, notes: '点选阵型板与战术指令，再看比赛回放；可加速、暂停、中场调整。不强加方向键。' },
   'pitch-clash': {
@@ -324,10 +324,10 @@ export const IMMERSIVE_POLICY: Record<string, GameImmersivePolicy> = {
       down: { mode: 'hold', mapsTo: '↓ / S 制动' },
     },
     actions: [
-      { label: '漂', mapsTo: '空格 / Shift 按住腰移', mode: 'hold' },
+      { label: '漂', mapsTo: '空格 / Shift 按住漂移', mode: 'hold' },
       { label: '氮', mapsTo: 'J / N 加速喷射', mode: 'hold' },
     ],
-    notes: '建议横屏；可同时按转向、加速与腰移。',
+    notes: '建议横屏；可同时按转向、加速与漂移。',
   },
   'slope-camp': {
     kind: 'pad',
@@ -459,6 +459,14 @@ export const IMMERSIVE_POLICY: Record<string, GameImmersivePolicy> = {
   roulette: { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：选筹码点击单号与外围区押注并转盘开奖；不强加方向键。' },
   'sic-bo': { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：选筹码多注押大小单双点数豹子并摇骰；不强加方向键。' },
   baccarat: { kind: 'touch', layout: 'banded', notes: '竖屏可滚动：押庄闲和对子、发牌结算与路单查看；不强加方向键。' },
+  'general-duel': { kind: 'touch', layout: 'banded', notes: '点击手牌与目标角色进行身份武将对战。' },
+  'spire-deck': { kind: 'touch', layout: 'banded', notes: '点击手牌出牌、过关三选一与营地商店交互。' },
+  'joker-poker': { kind: 'touch', layout: 'banded', notes: '点选扑克手牌出牌弃牌，关间逛商店购入奇牌。' },
+  'mana-clash': { kind: 'touch', layout: 'banded', notes: '点击手牌召唤随从或施法，点选随从指定攻击目标。' },
+  'lane-front': { kind: 'touch', layout: 'banded', notes: '点击手牌再点三条战线部署，六回合决胜。' },
+  'realm-builder': { kind: 'touch', layout: 'banded', notes: '点击手牌打出行动与财宝，点击供应区购买卡牌。' },
+  sanguosha: { kind: 'touch', layout: 'banded', notes: '点击手牌与目标角色进行五人身份局或 1v1 单挑，含花色判定与装备交互。' },
+  yingxiongsha: { kind: 'touch', layout: 'banded', notes: '点击手牌与目标角色进行 3v3 阵营战或五人身份局，含花色判定与装备交互。' },
   'high-tower': { kind: 'touch', layout: 'banded', notes: '左右与跳跃触控；手机可点「全屏游玩」。' },
 
 };
@@ -574,5 +582,13 @@ export const GAME_SOURCE_FILES: Record<string, string> = {
   roulette: 'src/games/roulette.tsx',
   'sic-bo': 'src/games/sicBo.tsx',
   baccarat: 'src/games/baccarat.tsx',
+  'general-duel': 'src/games/generalDuel.tsx',
+  'spire-deck': 'src/games/spireDeck.tsx',
+  'joker-poker': 'src/games/jokerPoker.tsx',
+  'mana-clash': 'src/games/manaClash.tsx',
+  'lane-front': 'src/games/laneFront.tsx',
+  'realm-builder': 'src/games/realmBuilder.tsx',
+  sanguosha: 'src/games/sanguosha.tsx',
+  yingxiongsha: 'src/games/yingxiongsha.tsx',
 
 };

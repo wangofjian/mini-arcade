@@ -1,4 +1,4 @@
-/** 宝石工坊（璀璨宝石思路的轻量策略桌游）纯规则模块。 */
+/** 璀璨宝石（璀璨宝石思路的轻量策略桌游）纯规则模块。 */
 
 import { isArr, isBool, isInt, isObj, isStr, isStrArr, oneOf } from './matchSave';
 

@@ -67,7 +67,7 @@ export default function HighTower() {
   }, []);
   const hold = (k: 'left' | 'right' | 'jump', v: boolean) => { keys.current[k] = v; apply(); };
   return (
-    <Page title="百层高塔" summary="左右移动加跳跃，一层层往上爬。和深井相反：这是向上跳。" width="wide" lang="zh-Hans">
+    <Page title="是男人就上100层" summary="左右移动加跳跃，一层层往上爬。和深井相反：这是向上跳。" width="wide" lang="zh-Hans">
       <ImmersiveFrame layout="banded" stageRef={stageRef} focusRef={canvas}
         intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。往上跳，镜头跟着升。别掉出画面。</p>}
         hudStats={<><span>{hud.floor} 层</span><span>最佳 {hud.best}</span></>}
@@ -86,7 +86,7 @@ export default function HighTower() {
         </div>}
         help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>左右移动，空格跳跃 · 冰面更滑 · 最高层保存在本机</p>}
       >
-        <canvas ref={canvas} width={HT_W} height={HT_H} tabIndex={0} aria-label="百层高塔"
+        <canvas ref={canvas} width={HT_W} height={HT_H} tabIndex={0} aria-label="是男人就上100层"
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default } : { width: '100%', maxWidth: HT_W, height: 'auto', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default }} />
       </ImmersiveFrame>
     </Page>

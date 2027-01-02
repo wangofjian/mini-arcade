@@ -233,7 +233,7 @@ export function validateMancalaSave(data: unknown): MancalaSave | null {
   return { state: data.state, history: historyOf(data.history, isMancalaState), mode: data.mode, level: data.level, human: data.human };
 }
 
-// ---------------- 拦路棋 ----------------
+// ---------------- 步步为营 ----------------
 
 export type WallPathSave = { state: WallPathState; history: WallPathState[]; mode: 'ai' | 'two'; level: 'easy' | 'medium'; human: 0 | 1 };
 
@@ -316,7 +316,7 @@ export function hideBluffDiceOnRestore(s: BluffState): BluffState {
   return { ...s, phase: 'handover' };
 }
 
-// ---------------- 骰子停手 ----------------
+// ---------------- 欲罢不能 ----------------
 
 export type DiceStopSave = { state: DsState; mode: 'ai' | 'local'; count: number };
 
@@ -407,7 +407,7 @@ export function planeNeedsMaskOnRestore(save: Pick<PlaneStrikeSave, 'mode' | 'ph
   return oneOf(save.phase, ['place0', 'place1', 'battle']);
 }
 
-// ---------------- 数字推理 ----------------
+// ---------------- 达芬奇密码 ----------------
 
 export type NumberDeduceSave = { state: NdState; mode: 'ai' | 'two'; level: 'easy' | 'medium' };
 
@@ -449,7 +449,7 @@ export function deduceMaskPlayer(s: NdState): 0 | 1 {
   return s.turn;
 }
 
-// ---------------- 传手机发词 ----------------
+// ---------------- 谁是卧底 ----------------
 
 export type WordSpySetup = {
   count: number;

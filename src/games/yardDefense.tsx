@@ -230,7 +230,7 @@ export default function YardDefense() {
       ctx.fillStyle = '#f3efe4';
       ctx.font = 'bold 32px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('庭院防线', CW / 2, 64);
+      ctx.fillText('植物大战僵尸', CW / 2, 64);
       ctx.font = '15px sans-serif';
       ctx.fillStyle = '#c9dcc8';
       ctx.fillText('用露水布置不同职责的守卫，挡住分路而来的虫群。', CW / 2, 92);
@@ -430,7 +430,7 @@ export default function YardDefense() {
   const ended = hud.phase === 'won' || hud.phase === 'lost';
 
   return (
-    <Page title="庭院防线" width="wide" lang="zh-Hans" summary="用露水布置喷管、藤栏、爆果和寒叶，挡住分路入侵的虫群。原创单位与关卡。">
+    <Page title="植物大战僵尸" width="wide" lang="zh-Hans" summary="用露水布置喷管、藤栏、爆果和寒叶，挡住分路入侵的虫群。原创单位与关卡。">
       <ImmersiveFrame
         layout="banded"
         stageRef={stageRef}
@@ -503,7 +503,7 @@ export default function YardDefense() {
           width={CW}
           height={CH}
           tabIndex={0}
-          aria-label="庭院防线游戏区：点选单位后点格子布置，P 暂停，R 重试"
+          aria-label="植物大战僵尸游戏区：点选单位后点格子布置，P 暂停，R 重试"
           style={
             immersive
               ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 12, touchAction: 'none', outlineColor: theme.border.focus }

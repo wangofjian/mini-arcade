@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyMove, createMoveCards, legalMoves, hintMove } from './moveCards';
 
-describe('移牌对弈', () => {
+describe('角斗士棋', () => {
   it('开局双方各 5 子，各 2 张招式，中间 1 张', () => {
     const s = createMoveCards(0);
     expect(s.hands[0]).toHaveLength(2);

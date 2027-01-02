@@ -1,4 +1,4 @@
-/** 泡泡爆破：网格放泡泡，延时十字爆炸；软墙可掉落道具。 */
+/** 泡泡堂：网格放泡泡，延时十字爆炸；软墙可掉落道具。 */
 import { isObj, oneOf, readMatchSave, writeMatchSave } from './matchSave';
 import type { StorageLike } from './progressSave';
 

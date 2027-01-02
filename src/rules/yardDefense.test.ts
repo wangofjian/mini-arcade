@@ -86,7 +86,7 @@ const SOLUTIONS: Record<number, YdAction[]> = {
   ],
 };
 
-describe('庭院防线单位与关卡数据', () => {
+describe('植物大战僵尸单位与关卡数据', () => {
   it('五种单位职责互不相同，且都要消耗露水', () => {
     const roles = new Set(Object.values(UNITS).map((u) => u.role));
     expect(roles.size).toBe(5);

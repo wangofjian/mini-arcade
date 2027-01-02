@@ -1,4 +1,4 @@
-/** 百层深井：平台上升，左右走位往下踩，顶部有刺，掉出结束。 */
+/** 是男人就下100层：平台上升，左右走位往下踩，顶部有刺，掉出结束。 */
 import { isInt, isObj, readMatchSave, writeMatchSave } from './matchSave';
 import type { StorageLike } from './progressSave';
 

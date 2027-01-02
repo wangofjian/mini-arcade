@@ -82,7 +82,7 @@ export default function BubbleBlast() {
   }, [mode]);
   const move = (who: 0 | 1, dx: number, dy: number) => { state.current = bbMove(state.current, who, dx, dy); sync(); };
   return (
-    <Page title="泡泡爆破" summary="放泡泡炸开十字，可炸软墙、打倒对手。人机或同机双人。" width="wide" lang="zh-Hans">
+    <Page title="泡泡堂" summary="放泡泡炸开十字，可炸软墙、打倒对手。人机或同机双人。" width="wide" lang="zh-Hans">
       <ImmersiveFrame layout="banded" stageRef={stageRef} focusRef={canvas}
         intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。轻量放泡爆破。人机用方向键/WASD；同机双人时玩家2用方向键+回车。</p>}
         hudStats={<><span>{hud.mode === 'ai' ? '人机' : '双人'}</span><span>{hud.message}</span></>}
@@ -106,7 +106,7 @@ export default function BubbleBlast() {
         </>}
         help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>WASD/方向移动，空格放泡 · 玩法偏好保存在本机</p>}
       >
-        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="泡泡爆破"
+        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="泡泡堂"
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default } : { width: '100%', maxWidth: CW, height: 'auto', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default }} />
       </ImmersiveFrame>
     </Page>

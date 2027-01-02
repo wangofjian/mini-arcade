@@ -59,7 +59,7 @@ export default function App(){
  const up=(e:globalThis.KeyboardEvent)=>{keys.current[e.key.length===1?e.key.toLowerCase():e.key]=false;};const blur=()=>{keys.current={};if(!pause&&mode==='play')cmd.current='pause';};window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur);frame=requestAnimationFrame(tick);sync();return()=>{cancelAnimationFrame(frame);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);keys.current={};};
  },[]);
  const control=(label:string,key:string)=><button key={key} style={{padding:'14px 22px',border:`1px solid ${theme.border.default}`,borderRadius:theme.radius.md,background:theme.bg.elevated,color:theme.text.primary,fontFamily:theme.font.family,touchAction:'none',userSelect:'none'}} onPointerDown={(e:PointerEvent<HTMLButtonElement>)=>{e.preventDefault();e.currentTarget.setPointerCapture(e.nativeEvent.pointerId);keys.current[key]=true;}} onPointerUp={()=>{keys.current[key]=false;}} onPointerCancel={()=>{keys.current[key]=false;}} onLostPointerCapture={()=>{keys.current[key]=false;}}>{label}</button>;
- return <Page title="坦克对战" width="wide" lang="zh-Hans" summary="三道防线，一座基地。驾驶坦克，击碎砖墙，守住最后的阵地。">
+ return <Page title="坦克大战" width="wide" lang="zh-Hans" summary="三道防线，一座基地。驾驶坦克，击碎砖墙，守住最后的阵地。">
  <ImmersiveFrame
   layout="overlay"
   stageRef={stageRef}

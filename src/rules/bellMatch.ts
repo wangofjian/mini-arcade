@@ -1,4 +1,4 @@
-/** 抢铃配对：德国心脏病思路。翻水果牌，某种水果总数恰好为 5 时可抢铃。 */
+/** 德国心脏病：德国心脏病思路。翻水果牌，某种水果总数恰好为 5 时可抢铃。 */
 
 export type Fruit = 'apple' | 'banana' | 'grape' | 'berry' | 'pear';
 export const FRUITS: Fruit[] = ['apple', 'banana', 'grape', 'berry', 'pear'];

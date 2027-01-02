@@ -3,7 +3,7 @@ import {
   INITIAL_THRESHOLD, beginTurn, createNumberMeld, drawTile, isValidMeld, playNewMeld, tileLabel,
 } from './numberMeld';
 
-describe('数字组牌', () => {
+describe('拉密', () => {
   it('牌组规模与门槛', () => {
     const s = createNumberMeld('ai', 1, 1);
     expect(s.players[0].hand).toHaveLength(14);

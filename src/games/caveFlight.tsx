@@ -68,12 +68,12 @@ export default function CaveFlight() {
     return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', key); window.removeEventListener('keyup', up); };
   }, []);
   return (
-    <Page title="洞中飞行" summary="按住上升、松开下降，穿过起伏洞壁，比飞行距离。" width="wide" lang="zh-Hans">
+    <Page title="直升机穿洞" summary="按住上升、松开下降，穿过起伏洞壁，比飞行距离。" width="wide" lang="zh-Hans">
       <ImmersiveFrame
         layout="banded"
         stageRef={stageRef}
         focusRef={canvas}
-        intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。和蹦跳小鸟不同：这里要持续按住才上升。全屏后按住画面飞行。</p>}
+        intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。和像素鸟不同：这里要持续按住才上升。全屏后按住画面飞行。</p>}
         hudStats={<><span>距离 {hud.dist}</span><span>最佳 {hud.best}</span></>}
         hudActions={<>
           <Button label="按住飞" variant="primary" onPointerDown={() => hold(true)} onPointerUp={() => hold(false)} onPointerLeave={() => hold(false)} />
@@ -97,7 +97,7 @@ export default function CaveFlight() {
           width={CF_W}
           height={CF_H}
           tabIndex={0}
-          aria-label="洞中飞行"
+          aria-label="直升机穿洞"
           onPointerDown={(e) => { e.preventDefault(); hold(true); }}
           onPointerUp={() => hold(false)}
           onPointerCancel={() => hold(false)}

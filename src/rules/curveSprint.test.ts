@@ -20,7 +20,7 @@ import {
 
 const ACCEL: CsInput = { left: false, right: false, accel: true, brake: false, drift: false, nitro: false, item: false };
 
-describe('弯道冲刺数据', () => {
+describe('跑跑卡丁车数据', () => {
   it('有五条不同赛道和八关，关卡引用有效赛道', () => {
     expect(Object.keys(CS_TRACKS).sort()).toEqual(['grove', 'harbor', 'night', 'ridge', 'river']);
     expect(CS_LEVELS).toHaveLength(CS_LEVEL_COUNT);

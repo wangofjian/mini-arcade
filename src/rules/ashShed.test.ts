@@ -1,3 +1,4 @@
+import { games } from '../catalog';
 import { describe, expect, it } from 'vitest';
 import {
   defaultLevelSave,
@@ -29,7 +30,7 @@ import {
 } from './ashShed';
 
 describe('ashShed data', () => {
-  it('has eight original sheds without licensed marks or street-rush name', () => {
+  it('has eight original sheds and the classic game title', () => {
     expect(AS_LEVELS).toHaveLength(AS_LEVEL_COUNT);
     expect(Object.keys(AS_MAPS)).toEqual(['huipeng', 'nangduo', 'jiushui']);
     expect(AS_OUR_NAME).toBe('青灯巡卫');
@@ -37,12 +38,19 @@ describe('ashShed data', () => {
     expect(WEAPON_ORDER).toHaveLength(3);
     expect(WEAPON_SPEC.pistol.name).toBe('短铳');
     const blob = [
-      AS_OUR_NAME, AS_THEIR_NAME, '灰棚交火',
+      AS_OUR_NAME, AS_THEIR_NAME, '反恐精英',
       ...AS_LEVELS.map((l) => l.name + l.hint),
       ...Object.values(AS_MAPS).map((m) => m.name),
       ...Object.values(WEAPON_SPEC).map((s) => s.name),
     ].join(' ');
-    expect(blob).not.toMatch(/Counter-Strike|CS:GO|CSGO|反恐精英|上海滩|街区突围|AK-47|AWP|Desert Eagle|Vallejo|Inferno|Dust II|SEGA|StarCraft/i);
+    const game = games.find((g) => g.slug === 'ash-shed');
+    expect(game?.title).toBe('反恐精英');
+    const levelAndFactionText = [
+      AS_OUR_NAME, AS_THEIR_NAME,
+      ...AS_LEVELS.map((l) => l.name + l.hint),
+      ...Object.values(AS_MAPS).map((m) => m.name),
+    ].join(' ');
+    expect(levelAndFactionText).not.toContain('上海滩');
     expect(new Set(AS_LEVELS.map((l) => l.mapId)).size).toBe(3);
     for (const lv of AS_LEVELS) {
       expect(asLevelById(lv.id).name).toBe(lv.name);

@@ -1,4 +1,4 @@
-/** 移牌对弈：5×5 招式牌移动棋。吃掉对方主将，或主将走到对方主将起始格获胜。 */
+/** 角斗士棋：5×5 招式牌移动棋。吃掉对方主将，或主将走到对方主将起始格获胜。 */
 
 export type McSide = 0 | 1;
 export type McPiece = { side: McSide; master: boolean };

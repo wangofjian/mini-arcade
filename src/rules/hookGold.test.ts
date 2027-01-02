@@ -7,7 +7,7 @@ function mem(): StorageLike {
   return { getItem(k) { return data[k] ?? null; }, setItem(k, v) { data[k] = String(v); } };
 }
 
-describe('挂钩淘金', () => {
+describe('黄金矿工', () => {
   it('关卡进度保存', () => {
     const m = mem();
     const cleared = clearHgLevel(defaultLevelSave(6), 0, 500);

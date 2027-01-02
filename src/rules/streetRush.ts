@@ -1,4 +1,4 @@
-/** 街区突围：分段推进的轨道射击纯规则。场景与对手均为虚构。 */
+/** 上海滩：分段推进的轨道射击纯规则。场景与对手均为虚构。 */
 
 export const SR_W = 840;
 export const SR_H = 480;
@@ -392,7 +392,7 @@ function concludeSegment(m: SrMatch) {
       m.phase = 'won';
       m.stars = srStars(m.hp, m.shots, m.hits);
       m.score += m.hp * 2 + m.stars * 80;
-      m.message = '街区突围成功！' + m.stars + ' 星，剩余生命 ' + m.hp + '。';
+      m.message = '上海滩成功！' + m.stars + ' 星，剩余生命 ' + m.hp + '。';
     }
   }
   // 时间到但仍有敌人：继续打完，不强制失败

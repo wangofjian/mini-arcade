@@ -70,7 +70,7 @@ export default function KeyTower() {
   }, []);
   const mv = (dx: number, dy: number) => { state.current = ktMove(state.current, dx, dy); if (state.current.phase === 'won') { saveRef.current = clearKt(saveRef.current); saveKtProgress(saveRef.current); } sync(); };
   return (
-    <Page title="钥匙高塔" summary="轻量魔塔：走格子、打怪、捡钥匙、开门上楼。" width="wide" lang="zh-Hans">
+    <Page title="魔塔" summary="轻量魔塔：走格子、打怪、捡钥匙、开门上楼。" width="wide" lang="zh-Hans">
       <ImmersiveFrame layout="banded" stageRef={stageRef} focusRef={canvas}
         intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。八层高塔。算好攻防再硬拼。</p>}
         hudStats={<><span>HP {hud.hp}</span><span>层 {hud.floor}</span></>}
@@ -87,7 +87,7 @@ export default function KeyTower() {
         </div>}
         help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>方向键移动 · 通关进度保存在本机</p>}
       >
-        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="钥匙高塔"
+        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="魔塔"
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default } : { width: '100%', maxWidth: CW, height: 'auto', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default }} />
       </ImmersiveFrame>
     </Page>

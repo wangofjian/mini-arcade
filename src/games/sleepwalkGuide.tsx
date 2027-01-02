@@ -64,7 +64,7 @@ export default function SleepwalkGuide() {
     sync();
   };
   return (
-    <Page title="梦游引路" summary="角色自己往前走，你点机关让他安全到家。" width="wide" lang="zh-Hans">
+    <Page title="梦游先生" summary="角色自己往前走，你点机关让他安全到家。" width="wide" lang="zh-Hans">
       <ImmersiveFrame layout="banded" stageRef={stageRef} focusRef={canvas}
         intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。黄=转向，粉=停步，桥要先打开。点机关后再出发。</p>}
         hudStats={<><span>关 {level + 1}</span><span>{hud.phase}</span></>}
@@ -86,7 +86,7 @@ export default function SleepwalkGuide() {
         </>}
         help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>点机关切换 · 关卡进度保存在本机</p>}
       >
-        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="梦游引路" onPointerDown={click}
+        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="梦游先生" onPointerDown={click}
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default } : { width: '100%', maxWidth: CW, height: 'auto', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default }} />
       </ImmersiveFrame>
     </Page>

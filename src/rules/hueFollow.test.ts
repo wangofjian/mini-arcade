@@ -19,7 +19,7 @@ function withHand(base: HueFollowState, hand0: HueCard[], hand1: HueCard[] = [],
   return { ...base, hands: [hand0, hand1], ...extra };
 }
 
-describe('花色出牌', () => {
+describe('UNO', () => {
   it('牌组齐全，发牌各 7 张且起始为点数牌', () => {
     expect(buildDeck()).toHaveLength(88);
     const s = dealHue(42);

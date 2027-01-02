@@ -1,4 +1,4 @@
-/** 弯道冲刺：2D 俯视短道赛车。原创赛道与单位，不使用商业商标或素材。 */
+/** 跑跑卡丁车：2D 俯视短道赛车。原创赛道与单位，不使用商业商标或素材。 */
 
 export const CS_VIEW_W = 960;
 export const CS_VIEW_H = 540;
@@ -225,13 +225,13 @@ export const CS_TRACKS: Record<string, BuiltTrack> = {
 };
 
 export const CS_LEVELS: CsLevel[] = [
-  { id: 1, name: '林间热身', hint: '按住加速，过弯时按住腰移，松开有短加速。', trackId: 'grove', laps: 2, aiCount: 2, aiSkill: 0.8, parTime: 19, items: false },
+  { id: 1, name: '林间热身', hint: '按住加速，过弯时按住漂移，松开有短加速。', trackId: 'grove', laps: 2, aiCount: 2, aiSkill: 0.8, parTime: 19, items: false },
   { id: 2, name: '河湾练习', hint: 'S 弯提前轻转；出了草地再回到沥青。', trackId: 'river', laps: 2, aiCount: 2, aiSkill: 0.82, parTime: 20, items: false },
-  { id: 3, name: '发卡初探', hint: '发卡弯要先收一点速度，再腰移拐过来。', trackId: 'ridge', laps: 3, aiCount: 2, aiSkill: 0.84, parTime: 30, items: true },
+  { id: 3, name: '发卡初探', hint: '发卡弯要先收一点速度，再漂移拐过来。', trackId: 'ridge', laps: 3, aiCount: 2, aiSkill: 0.84, parTime: 30, items: true },
   { id: 4, name: '港口直角', hint: '折线弯多，注意氮气留给直道。可捡护盾或机油。', trackId: 'harbor', laps: 3, aiCount: 3, aiSkill: 0.85, parTime: 48, items: true },
   { id: 5, name: '盘山夜灯', hint: '赛道更窄更长，盯住前方弯道。', trackId: 'night', laps: 3, aiCount: 3, aiSkill: 0.8, parTime: 36, items: true },
   { id: 6, name: '河湾杯', hint: '同一条河湾再跑三圈，对手更积极。', trackId: 'river', laps: 3, aiCount: 3, aiSkill: 0.85, parTime: 30, items: true },
-  { id: 7, name: '发卡杯', hint: '四圈发卡，把腰移用在刀刃上。', trackId: 'ridge', laps: 4, aiCount: 3, aiSkill: 0.86, parTime: 40, items: true },
+  { id: 7, name: '发卡杯', hint: '四圈发卡，把漂移用在刀刃上。', trackId: 'ridge', laps: 4, aiCount: 3, aiSkill: 0.86, parTime: 40, items: true },
   { id: 8, name: '冲刺总决赛', hint: '盘山四圈决赛。第一且在目标时间内可拿三星。', trackId: 'night', laps: 4, aiCount: 3, aiSkill: 0.87, parTime: 48, items: true },
 ];
 
@@ -573,7 +573,7 @@ function stepKart(m: CsMatch, k: CsKart, dt: number, input: CsInput, canControl:
     k.slip = Math.max(-0.55, Math.min(0.55, k.slip));
   } else {
     if (k.drifting && k.driftTime >= CS_DRIFT_MIN_TIME && k.boostLock <= 0 && k.speed > CS_DRIFT_MIN_SPEED) {
-      // 松开腰移：短加速，有冷却，不能无限连漂叠加速
+      // 松开漂移：短加速，有冷却，不能无限连漂叠加速
       k.boostT = Math.min(0.52, 0.22 + Math.min(0.9, k.driftTime) * 0.28);
       k.boostLock = k.boostT + 0.22;
       k.nitro = Math.min(CS_NITRO_MAX, k.nitro + 0.08);

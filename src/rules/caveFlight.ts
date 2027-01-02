@@ -1,4 +1,4 @@
-/** 洞中飞行：按住上升、松开下降，穿过起伏洞壁，比飞行距离。 */
+/** 直升机穿洞：按住上升、松开下降，穿过起伏洞壁，比飞行距离。 */
 import { isInt, isObj, readMatchSave, writeMatchSave } from './matchSave';
 import type { StorageLike } from './progressSave';
 

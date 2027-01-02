@@ -108,7 +108,7 @@ export default function HookGold() {
 
   // shop tap regions via buttons below for reliability on mobile
   return (
-    <Page title="挂钩淘金" summary="钩子摆动抓金块石头，限时达标；关间可用金币买道具。" width="wide" lang="zh-Hans">
+    <Page title="黄金矿工" summary="钩子摆动抓金块石头，限时达标；关间可用金币买道具。" width="wide" lang="zh-Hans">
       <ImmersiveFrame layout="banded" stageRef={stageRef} focusRef={canvas}
         intro={<p style={{ margin: 0, color: theme.text.secondary }}>手机可点「全屏游玩」。点画面放钩。钻石分高体重轻；过关后可进商店。</p>}
         hudStats={<><span>{hud.score}/{hud.goal}</span><span>{hud.time}s</span><span>币{hud.coins}</span></>}
@@ -136,7 +136,7 @@ export default function HookGold() {
         )}
         help={<p style={{ margin: 0, color: theme.text.secondary, textAlign: 'center' }}>点画面或按「放钩」· 关间商店买下一关增益 · 进度保存在本机</p>}
       >
-        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="挂钩淘金"
+        <canvas ref={canvas} width={CW} height={CH} tabIndex={0} aria-label="黄金矿工"
           style={immersive ? { width: fit.width, height: fit.height, maxWidth: 'none', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default } : { width: '100%', maxWidth: CW, height: 'auto', display: 'block', borderRadius: 16, touchAction: 'none', border: '1px solid ' + theme.border.default }} />
       </ImmersiveFrame>
     </Page>

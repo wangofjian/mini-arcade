@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createKtState, ktMove } from './keyTower';
 
-describe('钥匙高塔', () => {
+describe('魔塔', () => {
   it('可拾取钥匙并走格子', () => {
     let s = createKtState();
     // move toward keyY at 3,5 from 1,7

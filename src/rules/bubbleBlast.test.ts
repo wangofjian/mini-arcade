@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bbBomb, bbMove, createBbState, stepBb } from './bubbleBlast';
 
-describe('泡泡爆破', () => {
+describe('泡泡堂', () => {
   it('移动与爆炸可打倒对手', () => {
     let s = createBbState('local', 1);
     s = { ...s, players: [{ ...s.players[0], x: 3, y: 1 }, { ...s.players[1], x: 5, y: 1 }], grid: s.grid.map(() => 0 as const) };
