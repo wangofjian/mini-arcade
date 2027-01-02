@@ -3,6 +3,7 @@ import {
   Page,
   Text,
   useEffect,
+  useRef,
   useState,
   useGrokTheme,
   type CSSProperties,
@@ -98,17 +99,19 @@ function saveSpeedPref(pref: SpeedPref): void {
 }
 
 const SLOT_META: Record<SgsEquipSlot, { icon: string; emptyLabel: string }> = {
-  weapon: { icon: '⚔', emptyLabel: '武器：空' },
-  armor: { icon: '🛡', emptyLabel: '防具：空' },
-  atkHorse: { icon: '🐎', emptyLabel: '进攻马：空' },
-  defHorse: { icon: '🐎', emptyLabel: '防御马：空' },
+  weapon: { icon: '⚔', emptyLabel: '武器' },
+  armor: { icon: '🛡', emptyLabel: '防具' },
+  atkHorse: { icon: '🐎', emptyLabel: '-1马' },
+  defHorse: { icon: '🐎', emptyLabel: '+1马' },
 };
 
 function formatEquipShort(slot: SgsEquipSlot, card: SgsCard): string {
+  if (card.kind === 'crossbow') return '连弩(1)';
+  if (card.kind === 'blade') return '青龙刀(3)';
   const name = SGS_CARD_META[card.kind].name;
   if (slot === 'weapon') {
     const r = SGS_CARD_META[card.kind].range ?? 1;
-    return `${name}·攻${r}`;
+    return `${name}(${r})`;
   }
   if (slot === 'atkHorse') return `${name} -1`;
   if (slot === 'defHorse') return `${name} +1`;
@@ -299,6 +302,8 @@ export default function SanguoshaGame() {
   const seatNick = (p: SgsPlayer) => (nameMode === 'english' && !p.isHuman ? p.name : '');
   const [showGenerals, setShowGenerals] = useState(false);
   const [roleMarks, setRoleMarks] = useState<Record<number, RoleGuess>>({});
+  const tableRef = useRef<HTMLDivElement | null>(null);
+  const [wideTable, setWideTable] = useState<boolean>(() => (typeof window !== 'undefined' ? window.innerWidth >= 820 : true));
 
   const cycleRoleMark = (playerId: number) => {
     setRoleMarks((prev) => {
@@ -318,6 +323,16 @@ export default function SanguoshaGame() {
   useEffect(() => {
     saveSpeedPref(speed);
   }, [speed]);
+
+  useEffect(() => {
+    const el = tableRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const update = () => setWideTable(el.clientWidth >= 760);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     if (state.pending?.type === 'guanxing') {
@@ -477,7 +492,7 @@ export default function SanguoshaGame() {
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-        gap: 4,
+        gap: 3,
         marginTop: 2,
       }}
     >
@@ -497,15 +512,20 @@ export default function SanguoshaGame() {
         const baseStyle: CSSProperties = {
           display: 'flex',
           alignItems: 'center',
-          gap: 3,
-          padding: '3px 5px',
+          justifyContent: 'flex-start',
+          flexWrap: 'wrap',
+          columnGap: 2,
+          rowGap: 0,
+          padding: '2px 3px',
           borderRadius: 6,
-          fontSize: 10.5,
-          lineHeight: 1.25,
+          fontSize: 10,
+          lineHeight: 1.3,
           minWidth: 0,
-          overflow: 'hidden',
+          minHeight: 22,
+          overflow: 'visible',
           textAlign: 'left',
-          border: `1px solid ${
+          fontFamily: 'inherit',
+          border: `1px ${eq ? 'solid' : 'dashed'} ${
             isZhihengPicked || isWushengSelected
               ? '#f59e0b'
               : clickable
@@ -514,7 +534,7 @@ export default function SanguoshaGame() {
                   ? theme.border.default
                   : dark
                     ? '#2a3240'
-                    : '#e7e0d2'
+                    : '#e0d6c2'
           }`,
           background:
             isZhihengPicked || isWushengSelected
@@ -532,47 +552,44 @@ export default function SanguoshaGame() {
 
         const inner = eq ? (
           <>
-            <span style={{ flexShrink: 0 }}>{meta.icon}</span>
             <span
               style={{
                 fontWeight: 700,
-                flexShrink: 0,
+                whiteSpace: 'nowrap',
                 color: isRedSuit(eq.suit) ? '#dc2626' : theme.text.primary,
               }}
             >
               {suitText(eq.suit)}
               {rankText(eq.rank)}
             </span>
-            <span
-              style={{
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                fontWeight: 600,
-              }}
-            >
-              {formatEquipShort(slot, eq)}
-            </span>
+            <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{formatEquipShort(slot, eq)}</span>
             {isZhihengPicked ? (
-              <span style={{ marginLeft: 'auto', fontSize: 9.5, color: '#d97706', fontWeight: 700, flexShrink: 0 }}>✓</span>
+              <span style={{ fontSize: 9.5, color: '#d97706', fontWeight: 700 }}>✓</span>
             ) : isWushengClickable ? (
-              <span style={{ marginLeft: 'auto', fontSize: 9.5, color: '#059669', fontWeight: 700, flexShrink: 0 }}>武圣</span>
+              <span style={{ fontSize: 9, color: '#059669', fontWeight: 700 }}>武圣</span>
             ) : null}
           </>
         ) : (
           <>
-            <span style={{ flexShrink: 0, opacity: 0.6 }}>{meta.icon}</span>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{meta.emptyLabel}</span>
+            <span style={{ opacity: 0.55, whiteSpace: 'nowrap' }}>{meta.icon}</span>
+            <span style={{ whiteSpace: 'nowrap', opacity: 0.8 }}>{meta.emptyLabel}</span>
           </>
         );
+
+        const fullTitle = eq
+          ? `${SGS_EQUIP_SLOT_LABEL[slot]}：${cardLabel(eq)} ${SGS_CARD_META[eq.kind].desc}`
+          : `${SGS_EQUIP_SLOT_LABEL[slot]}：空`;
 
         if (isHumanPanel && eq) {
           return (
             <button
               key={slot}
               type="button"
-              onClick={() => onHumanEquipClick(slot, eq)}
-              title={wushengCheck && !wushengCheck.ok ? wushengCheck.reason : SGS_CARD_META[eq.kind].desc}
+              onClick={(e) => {
+                e.stopPropagation();
+                onHumanEquipClick(slot, eq);
+              }}
+              title={wushengCheck && !wushengCheck.ok ? wushengCheck.reason : fullTitle}
               style={baseStyle}
             >
               {inner}
@@ -580,7 +597,7 @@ export default function SanguoshaGame() {
           );
         }
         return (
-          <div key={slot} title={eq ? SGS_CARD_META[eq.kind].desc : meta.emptyLabel} style={baseStyle}>
+          <div key={slot} title={fullTitle} style={baseStyle}>
             {inner}
           </div>
         );
@@ -622,324 +639,87 @@ export default function SanguoshaGame() {
     );
   };
 
-  const isHumanTurn = state.turn === 0 && state.phase !== 'over';
+  const nSeats = state.players.length;
 
-  return (
-    <Page
-      title="三国杀"
-      width="wide"
-      lang="zh-Hans"
-      summary="魏蜀吴群 12 位名将 · 四格装备区与判定区 · 5 人/8 人身份局、3v3 阵营战与 1v1 单挑。"
-    >
-      <ImmersiveFrame
-        layout="banded"
-        scrollStage
-        intro={
-          <Text>
-            手机可点「全屏游玩」。支持 5 人/8 人身份局、3v3 阵营战与 1v1 单挑，12 位原创 SVG 头像名将、经典四格装备与可调节电脑出牌节奏。
-          </Text>
-        }
-        hudStats={
-          <span>
-            {MODE_LABEL[state.mode]} · 第 {state.round} 轮 · 体力 {human.hp}/{human.maxHp} · 牌堆 {state.deck.length}
-          </span>
-        }
-        hudActions={
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-            <Button variant="quiet" onClick={() => startNew('five')} label="5人" />
-            <Button variant="quiet" onClick={() => startNew('eight')} label="8人" />
-            <Button variant="quiet" onClick={() => startNew('3v3')} label="3v3" />
-            <Button variant="quiet" onClick={() => startNew('duel')} label="1v1" />
-          </div>
-        }
-      >
-        <div
-          style={{
-            background: boardBg,
-            borderRadius: 12,
-            padding: 8,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            boxSizing: 'border-box',
-            maxWidth: '100%',
-            overflowX: 'hidden',
-          }}
-        >
-          {/* 模式、选将与节奏控制栏 */}
-          <div style={{ ...panelStyle, display: 'flex', flexDirection: 'column', gap: 7 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <SgsPortrait generalId={human.general.id} size={34} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-                    <span
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        padding: '1px 5px',
-                        borderRadius: 4,
-                        background: FACTION_COLOR[human.general.faction],
-                        color: '#fff',
-                      }}
-                    >
-                      {SGS_FACTION_LABEL[human.general.faction]}
-                    </span>
-                    <strong style={{ fontSize: 13 }}>{human.general.name}</strong>
-                    <span style={{ fontSize: 11, color: theme.text.secondary }}>
-                      {getPlayerRoleLabel(state.mode, human)}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 11, color: theme.text.tertiary }}>{human.general.skillName}</div>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                {(['five', 'eight', '3v3', 'duel'] as SgsMode[]).map((m) => (
-                  <Button
-                    key={m}
-                    variant={state.mode === m ? 'primary' : 'quiet'}
-                    onClick={() => startNew(m)}
-                    label={m === 'five' ? '5人局' : m === 'eight' ? '8人局' : m === '3v3' ? '3v3' : '1v1'}
-                  />
-                ))}
-                <Button
-                  variant="quiet"
-                  onClick={() => setShowGenerals((v) => !v)}
-                  label={showGenerals ? '收起' : '换将(12)'}
-                />
-              </div>
-            </div>
+  /** 桌面环形牌桌的座位定位（按真实顺时针座次，你在底部正中）。 */
+  const seatPlacement = (id: number): CSSProperties => {
+    if (!wideTable) {
+      if (id === 0) return { gridColumn: '1 / -1', order: 30 };
+      if (nSeats === 2) return { gridColumn: '1 / -1', order: 1 };
+      return { order: 1 };
+    }
+    const cell = (col: string, row: string): CSSProperties => ({ gridColumn: col, gridRow: row, alignSelf: 'start' });
+    if (nSeats === 8) {
+      const map: Record<number, [string, string]> = {
+        0: ['2 / 5', '4'],
+        1: ['1', '3'],
+        2: ['1', '2'],
+        3: ['2', '1'],
+        4: ['3', '1'],
+        5: ['4', '1'],
+        6: ['5', '2'],
+        7: ['5', '3'],
+      };
+      const [c, r] = map[id] ?? ['1', '1'];
+      return cell(c, r);
+    }
+    if (nSeats === 6) {
+      const map: Record<number, [string, string]> = {
+        0: ['2 / 5', '3'],
+        1: ['1', '2'],
+        2: ['2', '1'],
+        3: ['3', '1'],
+        4: ['4', '1'],
+        5: ['5', '2'],
+      };
+      const [c, r] = map[id] ?? ['1', '1'];
+      return cell(c, r);
+    }
+    if (nSeats === 5) {
+      const map: Record<number, [string, string]> = {
+        0: ['2 / 4', '3'],
+        1: ['1', '2'],
+        2: ['2', '1'],
+        3: ['3', '1'],
+        4: ['4', '2'],
+      };
+      const [c, r] = map[id] ?? ['1', '1'];
+      return cell(c, r);
+    }
+    if (id === 0) return cell('2', '3');
+    return cell('2', '1');
+  };
 
-            {/* 电脑出牌节奏控制 */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: 5,
-                fontSize: 11.5,
-                paddingTop: 5,
-                borderTop: `1px solid ${theme.border.default}`,
-              }}
-            >
-              <span style={{ color: theme.text.secondary, fontWeight: 600 }}>电脑节奏：</span>
-              <button
-                type="button"
-                onClick={() => setSpeed((prev) => ({ ...prev, mode: 'fast' }))}
-                style={{
-                  padding: '2px 8px',
-                  borderRadius: 999,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  border: `1px solid ${speed.mode === 'fast' ? '#f59e0b' : theme.border.default}`,
-                  background: speed.mode === 'fast' ? '#f59e0b' : 'transparent',
-                  color: speed.mode === 'fast' ? '#fff' : theme.text.primary,
-                }}
-              >
-                极速
-              </button>
-              <button
-                type="button"
-                onClick={() => setSpeed((prev) => ({ ...prev, mode: 'normal' }))}
-                style={{
-                  padding: '2px 8px',
-                  borderRadius: 999,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  border: `1px solid ${speed.mode === 'normal' ? '#f59e0b' : theme.border.default}`,
-                  background: speed.mode === 'normal' ? '#f59e0b' : 'transparent',
-                  color: speed.mode === 'normal' ? '#fff' : theme.text.primary,
-                }}
-              >
-                正常
-              </button>
-              {speed.mode === 'normal' ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                  {INTERVAL_OPTIONS.map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      onClick={() => setSpeed({ mode: 'normal', intervalSec: sec })}
-                      style={{
-                        padding: '2px 7px',
-                        borderRadius: 6,
-                        fontSize: 11,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        border: `1px solid ${speed.intervalSec === sec ? theme.fill.accent : theme.border.default}`,
-                        background: speed.intervalSec === sec ? theme.fill.accentSubtle : 'transparent',
-                        color: theme.text.primary,
-                      }}
-                    >
-                      {sec}s
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <span style={{ fontSize: 11, color: theme.text.tertiary }}>电脑回合快速跳过</span>
-              )}
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                fontSize: 11.5,
-                paddingTop: 5,
-                borderTop: `1px solid ${theme.border.default}`,
-                flexWrap: 'wrap',
-              }}
-            >
-              <span style={{ color: theme.text.secondary, fontWeight: 600 }}>称呼：</span>
-              {([['general', '仅武将名'], ['english', '英文名']] as Array<[SgsNameMode, string]>).map(([m, label]) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setNameMode(m)}
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: 999,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    border: `1px solid ${nameMode === m ? theme.fill.accent : theme.border.default}`,
-                    background: nameMode === m ? theme.fill.accent : 'transparent',
-                    color: nameMode === m ? '#fff' : theme.text.primary,
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+  const centerPlacement: CSSProperties = !wideTable
+    ? { gridColumn: '1 / -1', order: 20 }
+    : nSeats === 8
+      ? { gridColumn: '2 / 5', gridRow: '2 / 4' }
+      : nSeats === 6
+        ? { gridColumn: '2 / 5', gridRow: '2' }
+        : nSeats === 5
+          ? { gridColumn: '2 / 4', gridRow: '2' }
+          : { gridColumn: '1 / 4', gridRow: '2' };
 
-            {showGenerals ? (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))', gap: 6 }}>
-                {SGS_GENERALS.map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => startNew(state.mode, g.id)}
-                    style={{
-                      textAlign: 'left',
-                      fontSize: 11.5,
-                      padding: '5px 6px',
-                      borderRadius: 8,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      border: `1px solid ${human.general.id === g.id ? theme.fill.accent : theme.border.default}`,
-                      background: human.general.id === g.id ? theme.fill.accentSubtle : 'transparent',
-                      color: theme.text.primary,
-                      minWidth: 0,
-                    }}
-                  >
-                    <SgsPortrait generalId={g.id} size={34} />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                        <span
-                          style={{
-                            fontSize: 9.5,
-                            padding: '0 3px',
-                            borderRadius: 3,
-                            background: FACTION_COLOR[g.faction],
-                            color: '#fff',
-                          }}
-                        >
-                          {SGS_FACTION_LABEL[g.faction]}
-                        </span>
-                        <strong>{g.name}</strong>
-                      </div>
-                      <div style={{ fontSize: 10.5, color: theme.text.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {g.maxHp}血 · {g.skillName}
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+  const centerHint = isMyDiscard
+    ? `弃牌阶段：手牌上限 ${handLimit(human)}，请在下方点击弃置 ${human.hand.length - handLimit(human)} 张手牌。`
+    : skillMode === 'sunquan'
+      ? `【制衡】：点击任意手牌和/或你座位卡上的装备区牌（已选 ${zhihengIds.length} 张），再点「确认制衡」。`
+      : skillMode === 'huatuo'
+        ? selectedHandCard
+          ? `【青囊】已选弃牌【${SGS_CARD_META[selectedHandCard.kind].name}】，请点选一名受伤角色（含你自己）或「为自己回 1 血」。`
+          : '【青囊】：请先在下方点选任意 1 张手牌（不可选装备牌）。'
+        : skillMode === 'liubeiGive'
+          ? selectedHandCard
+            ? `【仁德分牌】已选【${SGS_CARD_META[selectedHandCard.kind].name}】，请点击一名其他角色分给对方。`
+            : '【仁德分牌】：请先在下方点选 1 张手牌，再点目标角色。'
+          : selectedEquipCard
+            ? `已选装备区【${SGS_CARD_META[selectedEquipCard.kind].name}】发动【武圣】，请点击绿色高亮目标出杀。`
+            : selectedHandCard
+              ? `已选中【${SGS_CARD_META[selectedHandCard.kind].name}】，请点击绿色高亮角色作为目标。`
+              : '';
 
-          {/* 当前回合与最近动作状态条 */}
-          <div
-            style={{
-              ...panelStyle,
-              padding: '7px 10px',
-              borderColor: '#f59e0b',
-              background: dark ? '#292214' : '#fffbeb',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 3,
-              fontSize: 12,
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-              <span style={{ fontWeight: 700, color: dark ? '#fcd34d' : '#b45309' }}>
-                ▶ 当前回合：{fmt(`${curPlayer.name}（${curPlayer.general.name}`)} · {getStageLabel(state)}）
-              </span>
-              <span style={{ fontSize: 11, color: theme.text.secondary }}>
-                第 {state.round} 轮 · 牌堆 {state.deck.length} · 弃牌 {state.discard.length}
-              </span>
-            </div>
-            <div style={{ fontSize: 12, color: theme.text.primary }}>
-              <strong>最近动作：</strong>
-              {fmt(state.lastAction || state.log[0]) || '对局开始'}
-            </div>
-          </div>
-
-          {/* 胜负横幅 */}
-          {state.phase === 'over' ? (
-            <div
-              style={{
-                ...panelStyle,
-                borderColor: theme.fill.accent,
-                background: theme.fill.accentSubtle,
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: 8,
-              }}
-            >
-              <strong>{fmt(state.winnerText)}</strong>
-              <Button variant="primary" onClick={() => startNew(state.mode)} label="再来一局" />
-            </div>
-          ) : null}
-
-          {/* 最新判定结果播报 */}
-          {state.lastJudge ? (
-            <div
-              style={{
-                ...panelStyle,
-                padding: '6px 10px',
-                borderColor: state.lastJudge.success ? theme.text.warning : theme.border.default,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 6,
-                fontSize: 11.5,
-              }}
-            >
-              <span>
-                <strong>【{state.lastJudge.reason}】</strong>
-                {fmt(state.lastJudge.playerName)}：{fmt(state.lastJudge.detail)}
-              </span>
-              <span
-                style={{
-                  fontWeight: 700,
-                  color: isRedSuit(state.lastJudge.card.suit) ? '#dc2626' : theme.text.primary,
-                }}
-              >
-                {cardLabel(state.lastJudge.card)}
-              </span>
-            </div>
-          ) : null}
-
-          {/* 响应弹窗区（含过河拆桥/顺手牵羊/司马懿反馈选牌） */}
-          {state.phase === 'respond' && pending ? (
+  const responsePanel = (
+    <>          {state.phase === 'respond' && pending ? (
             <div
               style={{
                 ...panelStyle,
@@ -1192,206 +972,661 @@ export default function SanguoshaGame() {
                 </div>
               ) : null}
             </div>
-          ) : null}
+          ) : null}</>
+  );
 
-          {/* 其他角色座位区 */}
-          <div
+  const renderSeat = (p: SgsPlayer) => {
+    const isSelf = p.id === 0;
+    const n = state.players.length;
+    const isCur = state.turn === p.id && state.phase !== 'over';
+    const distInfo = getDistanceDetail(state, 0, p.id);
+    const horseHints: string[] = [];
+    if (distInfo.atkHorseName) horseHints.push(`${distInfo.atkHorseName}-1`);
+    if (distInfo.defHorseName) horseHints.push(`${distInfo.defHorseName}+1`);
+    const distText = horseHints.length > 0 ? `距 ${distInfo.final} (${horseHints.join('/')})` : `距 ${distInfo.final}`;
+    let cornerLabel: string;
+    if (isSelf) {
+      cornerLabel = `座1 · 攻距 ${myRange} · 杀 ${human.slashesUsed}/${myMaxSlash > 10 ? '∞' : myMaxSlash}`;
+    } else if (n === 2) {
+      cornerLabel = `对手 · ${distText}`;
+    } else if (p.id === 1) {
+      cornerLabel = `下家 · ${distText}`;
+    } else if (p.id === n - 1) {
+      cornerLabel = `上家 · ${distText}`;
+    } else {
+      cornerLabel = distText;
+    }
+
+    let invalidReason: string | null = null;
+    let selectable = false;
+    if (isSelectingTarget) {
+      if (!p.alive) {
+        invalidReason = '已阵亡';
+      } else if (isSelf) {
+        if (skillMode === 'huatuo' && selectedHandCard) {
+          if (p.hp < p.maxHp) selectable = true;
+          else invalidReason = '体力已满';
+        }
+      } else if (skillMode === 'liubeiGive' && selectedHandCard) {
+        selectable = true;
+      } else if (skillMode === 'huatuo' && selectedHandCard) {
+        if (p.hp < p.maxHp) selectable = true;
+        else invalidReason = '体力已满';
+      } else if (activeTargetCard) {
+        invalidReason = getTargetInvalidReason(state, 0, activeTargetCard, p.id, selectedEquipSlot ?? undefined);
+        selectable = invalidReason === null;
+      }
+    }
+
+    const teamBadgeColor = p.team === 'red' ? '#dc2626' : p.team === 'blue' ? '#2563eb' : undefined;
+    const placement = seatPlacement(p.id);
+    const range = attackRange(p);
+
+    return (
+      <div
+        key={p.id}
+        data-seat={p.id}
+        onClick={() => (selectable ? onTargetClick(p.id) : undefined)}
+        style={{
+          ...panelStyle,
+          ...placement,
+          padding: 6,
+          opacity: !p.alive ? 0.45 : isSelectingTarget && !selectable && !isSelf ? 0.55 : 1,
+          cursor: selectable ? 'pointer' : 'default',
+          ...(isCur ? activeTurnGlow : {}),
+          ...(isSelf && !isCur && !selectable ? { border: `2px solid ${dark ? '#60a5fa' : '#2563eb'}` } : {}),
+          ...(selectable
+            ? {
+                border: '2px solid #10b981',
+                boxShadow: '0 0 0 2px rgba(16, 185, 129, 0.28)',
+              }
+            : {}),
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+        }}
+      >
+        {/* 顶部：身份 / 你 徽章 + 座次距离 */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
+            {isSelf ? (
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 800,
+                  padding: '1px 6px',
+                  borderRadius: 4,
+                  background: dark ? '#60a5fa' : '#2563eb',
+                  color: '#fff',
+                }}
+              >
+                你
+              </span>
+            ) : null}
+            {!isSelf && !teamBadgeColor && !p.roleRevealed ? (
+              (() => {
+                const guess = roleMarks[p.id];
+                const meta = guess ? ROLE_GUESS_META[guess] : null;
+                return (
+                  <button
+                    type="button"
+                    title="点击标记猜测身份（忠臣/反贼/内奸）"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      cycleRoleMark(p.id);
+                    }}
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '1px 5px',
+                      borderRadius: 4,
+                      background: meta ? meta.bg : 'transparent',
+                      color: meta ? meta.color : theme.text.secondary,
+                      border: `1px dashed ${meta ? meta.color : theme.border.default}`,
+                      cursor: 'pointer',
+                      lineHeight: 1.4,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {meta ? meta.label : '身份未知 · 标记'}
+                  </button>
+                );
+              })()
+            ) : (
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '1px 5px',
+                  borderRadius: 4,
+                  whiteSpace: 'nowrap',
+                  background: teamBadgeColor ?? (p.role === 'lord' ? '#d97706' : dark ? '#334155' : '#e2e8f0'),
+                  color: teamBadgeColor || p.role === 'lord' ? '#fff' : theme.text.secondary,
+                }}
+              >
+                {getPlayerRoleLabel(state.mode, p)}
+              </span>
+            )}
+          </div>
+          <span
             style={{
-              display: 'grid',
-              gridTemplateColumns: state.players.length > 5 ? 'repeat(auto-fit, minmax(162px, 1fr))' : 'repeat(auto-fit, minmax(168px, 1fr))',
-              gap: 7,
+              fontSize: 10,
+              whiteSpace: 'nowrap',
+              color: !isSelf && horseHints.length > 0 ? '#d97706' : theme.text.secondary,
+              fontWeight: isSelf || horseHints.length > 0 ? 700 : 500,
             }}
           >
-            {state.players.slice(1).map((p) => {
-              const distInfo = getDistanceDetail(state, 0, p.id);
-              const isCur = state.turn === p.id && state.phase !== 'over';
+            {cornerLabel}
+          </span>
+        </div>
 
-              let invalidReason: string | null = null;
-              let selectable = false;
-              if (isSelectingTarget) {
-                if (!p.alive) {
-                  invalidReason = '已阵亡';
-                } else if (skillMode === 'liubeiGive' && selectedHandCard) {
-                  selectable = true;
-                } else if (skillMode === 'huatuo' && selectedHandCard) {
-                  if (p.hp < p.maxHp) selectable = true;
-                  else invalidReason = '体力已满';
-                } else if (activeTargetCard) {
-                  invalidReason = getTargetInvalidReason(state, 0, activeTargetCard, p.id, selectedEquipSlot ?? undefined);
-                  selectable = invalidReason === null;
-                }
-              }
+        {/* 回合 / 可选 徽章 */}
+        {isCur || selectable ? (
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            {isCur ? (
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 800,
+                  padding: '1px 6px',
+                  borderRadius: 999,
+                  background: '#f59e0b',
+                  color: '#fff',
+                }}
+              >
+                ▶ {getStageLabel(state)}
+              </span>
+            ) : null}
+            {selectable ? (
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 800,
+                  padding: '1px 6px',
+                  borderRadius: 999,
+                  background: '#10b981',
+                  color: '#fff',
+                }}
+              >
+                ✓ 可指定
+              </span>
+            ) : null}
+          </div>
+        ) : null}
 
-              const horseHints: string[] = [];
-              if (distInfo.atkHorseName) horseHints.push(`${distInfo.atkHorseName}-1`);
-              if (distInfo.defHorseName) horseHints.push(`${distInfo.defHorseName}+1`);
-              const distLabel = horseHints.length > 0 ? `距 ${distInfo.final} (${horseHints.join('/')})` : `距 ${distInfo.final}`;
+        {/* 头像 + 名字 + 血量手牌 */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <SgsPortrait generalId={p.general.id} size={40} />
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  fontSize: 9.5,
+                  fontWeight: 700,
+                  padding: '0 4px',
+                  borderRadius: 3,
+                  background: FACTION_COLOR[p.general.faction],
+                  color: '#fff',
+                  flexShrink: 0,
+                }}
+              >
+                {SGS_FACTION_LABEL[p.general.faction]}
+              </span>
+              <strong style={{ fontSize: 13 }}>{p.general.name}</strong>
+              {seatNick(p) ? <span style={{ fontSize: 10.5, color: theme.text.secondary }}>{seatNick(p)}</span> : null}
+            </div>
+            <div style={{ fontSize: 11, marginTop: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+              <span style={{ color: '#ef4444', letterSpacing: 0.5 }}>
+                {p.alive ? '♥'.repeat(Math.max(0, p.hp)) + '♡'.repeat(Math.max(0, p.maxHp - p.hp)) : '已阵亡'}
+              </span>
+              <span style={{ color: theme.text.secondary }}>手牌 {p.hand.length}</span>
+            </div>
+            <div style={{ fontSize: 10.5, color: theme.text.secondary, marginTop: 1 }} title={p.general.skillDesc}>
+              <strong style={{ color: theme.text.primary }}>【{p.general.skillName}】</strong>
+              {!isSelf ? ` 攻距 ${range}` : ''}
+            </div>
+          </div>
+        </div>
+        {isSelf ? (
+          <div style={{ fontSize: 10, color: theme.text.tertiary, lineHeight: 1.3 }}>{p.general.skillDesc}</div>
+        ) : null}
 
-              const teamBadgeColor = p.team === 'red' ? '#dc2626' : p.team === 'blue' ? '#2563eb' : undefined;
+        {/* 不可选原因提示 */}
+        {isSelectingTarget && !selectable && invalidReason && (!isSelf || (skillMode === 'huatuo' && selectedHandCard)) ? (
+          <div
+            style={{
+              fontSize: 10.5,
+              fontWeight: 700,
+              color: '#dc2626',
+              background: dark ? '#3b1518' : '#fef2f2',
+              border: '1px solid #fca5a5',
+              borderRadius: 5,
+              padding: '2px 6px',
+            }}
+          >
+            ✕ {invalidReason}
+          </div>
+        ) : null}
 
-              return (
-                <div
-                  key={p.id}
-                  onClick={() => (selectable ? onTargetClick(p.id) : undefined)}
+        {/* 四格经典装备区 */}
+        {renderEquipGrid(p, isSelf)}
+        {renderJudgeRow(p)}
+      </div>
+    );
+  };
+
+
+  const isHumanTurn = state.turn === 0 && state.phase !== 'over';
+
+  return (
+    <Page
+      title="三国杀"
+      width="wide"
+      lang="zh-Hans"
+      summary="魏蜀吴群 12 位名将 · 四格装备区与判定区 · 5 人/8 人身份局、3v3 阵营战与 1v1 单挑。"
+    >
+      <ImmersiveFrame
+        layout="banded"
+        scrollStage
+        intro={
+          <Text>
+            手机可点「全屏游玩」。支持 5 人/8 人身份局、3v3 阵营战与 1v1 单挑，12 位原创 SVG 头像名将、经典四格装备与可调节电脑出牌节奏。
+          </Text>
+        }
+        hudStats={
+          <span>
+            {MODE_LABEL[state.mode]} · 第 {state.round} 轮 · 体力 {human.hp}/{human.maxHp} · 牌堆 {state.deck.length}
+          </span>
+        }
+        hudActions={
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            <Button variant="quiet" onClick={() => startNew('five')} label="5人" />
+            <Button variant="quiet" onClick={() => startNew('eight')} label="8人" />
+            <Button variant="quiet" onClick={() => startNew('3v3')} label="3v3" />
+            <Button variant="quiet" onClick={() => startNew('duel')} label="1v1" />
+          </div>
+        }
+      >
+        <div
+          style={{
+            background: boardBg,
+            borderRadius: 12,
+            padding: 8,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+            boxSizing: 'border-box',
+            maxWidth: '100%',
+            overflowX: 'hidden',
+          }}
+        >
+          {/* 模式、选将与节奏控制栏 */}
+          <div style={{ ...panelStyle, display: 'flex', flexDirection: 'column', gap: 7 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <SgsPortrait generalId={human.general.id} size={34} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '1px 5px',
+                        borderRadius: 4,
+                        background: FACTION_COLOR[human.general.faction],
+                        color: '#fff',
+                      }}
+                    >
+                      {SGS_FACTION_LABEL[human.general.faction]}
+                    </span>
+                    <strong style={{ fontSize: 13 }}>{human.general.name}</strong>
+                    <span style={{ fontSize: 11, color: theme.text.secondary }}>
+                      {getPlayerRoleLabel(state.mode, human)}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11, color: theme.text.tertiary }}>{human.general.skillName}</div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                {(['five', 'eight', '3v3', 'duel'] as SgsMode[]).map((m) => (
+                  <Button
+                    key={m}
+                    variant={state.mode === m ? 'primary' : 'quiet'}
+                    onClick={() => startNew(m)}
+                    label={m === 'five' ? '5人局' : m === 'eight' ? '8人局' : m === '3v3' ? '3v3' : '1v1'}
+                  />
+                ))}
+                <Button
+                  variant="quiet"
+                  onClick={() => setShowGenerals((v) => !v)}
+                  label={showGenerals ? '收起' : '换将(12)'}
+                />
+              </div>
+            </div>
+
+            {/* 电脑出牌节奏控制 */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 5,
+                fontSize: 11.5,
+                paddingTop: 5,
+                borderTop: `1px solid ${theme.border.default}`,
+              }}
+            >
+              <span style={{ color: theme.text.secondary, fontWeight: 600 }}>电脑节奏：</span>
+              <button
+                type="button"
+                onClick={() => setSpeed((prev) => ({ ...prev, mode: 'fast' }))}
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  border: `1px solid ${speed.mode === 'fast' ? '#f59e0b' : theme.border.default}`,
+                  background: speed.mode === 'fast' ? '#f59e0b' : 'transparent',
+                  color: speed.mode === 'fast' ? '#fff' : theme.text.primary,
+                }}
+              >
+                极速
+              </button>
+              <button
+                type="button"
+                onClick={() => setSpeed((prev) => ({ ...prev, mode: 'normal' }))}
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  border: `1px solid ${speed.mode === 'normal' ? '#f59e0b' : theme.border.default}`,
+                  background: speed.mode === 'normal' ? '#f59e0b' : 'transparent',
+                  color: speed.mode === 'normal' ? '#fff' : theme.text.primary,
+                }}
+              >
+                正常
+              </button>
+              {speed.mode === 'normal' ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                  {INTERVAL_OPTIONS.map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => setSpeed({ mode: 'normal', intervalSec: sec })}
+                      style={{
+                        padding: '2px 7px',
+                        borderRadius: 6,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        border: `1px solid ${speed.intervalSec === sec ? theme.fill.accent : theme.border.default}`,
+                        background: speed.intervalSec === sec ? theme.fill.accentSubtle : 'transparent',
+                        color: theme.text.primary,
+                      }}
+                    >
+                      {sec}s
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span style={{ fontSize: 11, color: theme.text.tertiary }}>电脑回合快速跳过</span>
+              )}
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: 11.5,
+                paddingTop: 5,
+                borderTop: `1px solid ${theme.border.default}`,
+                flexWrap: 'wrap',
+              }}
+            >
+              <span style={{ color: theme.text.secondary, fontWeight: 600 }}>称呼：</span>
+              {([['general', '仅武将名'], ['english', '英文名']] as Array<[SgsNameMode, string]>).map(([m, label]) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setNameMode(m)}
                   style={{
-                    ...panelStyle,
-                    padding: 8,
-                    opacity: !p.alive ? 0.45 : isSelectingTarget && !selectable ? 0.55 : 1,
-                    cursor: selectable ? 'pointer' : 'default',
-                    ...(isCur ? activeTurnGlow : {}),
-                    ...(selectable
-                      ? {
-                          border: '2px solid #10b981',
-                          boxShadow: '0 0 0 2px rgba(16, 185, 129, 0.28)',
-                        }
-                      : {}),
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 5,
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: `1px solid ${nameMode === m ? theme.fill.accent : theme.border.default}`,
+                    background: nameMode === m ? theme.fill.accent : 'transparent',
+                    color: nameMode === m ? '#fff' : theme.text.primary,
                   }}
                 >
-                  {/* 顶部状态徽章行 */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                    {!teamBadgeColor && !p.roleRevealed ? (
-                      (() => {
-                        const guess = roleMarks[p.id];
-                        const meta = guess ? ROLE_GUESS_META[guess] : null;
-                        return (
-                          <button
-                            type="button"
-                            title="点击标记猜测身份（忠臣/反贼/内奸）"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              cycleRoleMark(p.id);
-                            }}
-                            style={{
-                              fontSize: 10,
-                              fontWeight: 700,
-                              padding: '1px 6px',
-                              borderRadius: 4,
-                              background: meta ? meta.bg : 'transparent',
-                              color: meta ? meta.color : theme.text.secondary,
-                              border: `1px dashed ${meta ? meta.color : theme.border.default}`,
-                              cursor: 'pointer',
-                              lineHeight: 1.4,
-                            }}
-                          >
-                            {meta ? meta.label : '身份未知 · 标记'}
-                          </button>
-                        );
-                      })()
-                    ) : (
-                      <span
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 700,
-                          padding: '1px 5px',
-                          borderRadius: 4,
-                          background: teamBadgeColor ?? (p.role === 'lord' ? '#d97706' : dark ? '#334155' : '#e2e8f0'),
-                          color: teamBadgeColor || p.role === 'lord' ? '#fff' : theme.text.secondary,
-                        }}
-                      >
-                        {getPlayerRoleLabel(state.mode, p)}
-                      </span>
-                    )}
-                    {isCur ? (
-                      <span
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 800,
-                          padding: '1px 6px',
-                          borderRadius: 999,
-                          background: '#f59e0b',
-                          color: '#fff',
-                        }}
-                      >
-                        ▶ {getStageLabel(state)}
-                      </span>
-                    ) : selectable ? (
-                      <span
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 800,
-                          padding: '1px 6px',
-                          borderRadius: 999,
-                          background: '#10b981',
-                          color: '#fff',
-                        }}
-                      >
-                        ✓ 可指定
-                      </span>
-                    ) : (
-                      <span style={{ fontSize: 10.5, color: horseHints.length > 0 ? '#d97706' : theme.text.tertiary, fontWeight: horseHints.length > 0 ? 700 : 400 }}>
-                        {distLabel}
-                      </span>
-                    )}
-                  </div>
+                  {label}
+                </button>
+              ))}
+            </div>
 
-                  {/* 头像 + 名字 + 血量手牌 */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-                    <SgsPortrait generalId={p.general.id} size={42} />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            {showGenerals ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))', gap: 6 }}>
+                {SGS_GENERALS.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => startNew(state.mode, g.id)}
+                    style={{
+                      textAlign: 'left',
+                      fontSize: 11.5,
+                      padding: '5px 6px',
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      border: `1px solid ${human.general.id === g.id ? theme.fill.accent : theme.border.default}`,
+                      background: human.general.id === g.id ? theme.fill.accentSubtle : 'transparent',
+                      color: theme.text.primary,
+                      minWidth: 0,
+                    }}
+                  >
+                    <SgsPortrait generalId={g.id} size={34} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                         <span
                           style={{
                             fontSize: 9.5,
-                            fontWeight: 700,
-                            padding: '0 4px',
+                            padding: '0 3px',
                             borderRadius: 3,
-                            background: FACTION_COLOR[p.general.faction],
+                            background: FACTION_COLOR[g.faction],
                             color: '#fff',
-                            flexShrink: 0,
                           }}
                         >
-                          {SGS_FACTION_LABEL[p.general.faction]}
+                          {SGS_FACTION_LABEL[g.faction]}
                         </span>
-                        <strong style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {p.general.name}
-                        </strong>
+                        <strong>{g.name}</strong>
                       </div>
-                      <div style={{ fontSize: 11, color: theme.text.secondary, display: 'flex', justifyContent: 'space-between', marginTop: 1 }}>
-                        <span>{seatNick(p)}</span>
-                        <span>手牌 {p.hand.length}</span>
-                      </div>
-                      <div style={{ fontSize: 11.5, marginTop: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ color: '#ef4444', letterSpacing: 1 }}>
-                          {p.alive ? '♥'.repeat(Math.max(0, p.hp)) + '♡'.repeat(Math.max(0, p.maxHp - p.hp)) : '已阵亡'}
-                        </span>
-                        {isCur || selectable ? (
-                          <span style={{ fontSize: 10, color: horseHints.length > 0 ? '#d97706' : theme.text.tertiary }}>
-                            {distLabel}
-                          </span>
-                        ) : null}
+                      <div style={{ fontSize: 10.5, color: theme.text.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {g.maxHp}血 · {g.skillName}
                       </div>
                     </div>
-                  </div>
-
-                  {/* 不可选原因提示 */}
-                  {isSelectingTarget && !selectable && invalidReason ? (
-                    <div
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        color: '#dc2626',
-                        background: dark ? '#3b1518' : '#fef2f2',
-                        border: '1px solid #fca5a5',
-                        borderRadius: 5,
-                        padding: '2px 6px',
-                      }}
-                    >
-                      ✕ {invalidReason}
-                    </div>
-                  ) : null}
-
-                  {/* 四格经典装备区 */}
-                  {renderEquipGrid(p, false)}
-                  {renderJudgeRow(p)}
-                </div>
-              );
-            })}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
 
-          {/* 玩家自己操作面板 */}
+          {/* 胜负横幅 */}
+          {state.phase === 'over' ? (
+            <div
+              style={{
+                ...panelStyle,
+                borderColor: theme.fill.accent,
+                background: theme.fill.accentSubtle,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
+              <strong>{fmt(state.winnerText)}</strong>
+              <Button variant="primary" onClick={() => startNew(state.mode)} label="再来一局" />
+            </div>
+          ) : null}
+
+          {/* 环形牌桌：所有玩家（含你）围坐，中央为播报与响应区 */}
+          <div
+            ref={tableRef}
+            data-table-layout={wideTable ? 'ring' : 'compact'}
+            style={{
+              position: 'relative',
+              borderRadius: 16,
+              padding: wideTable ? 12 : 6,
+              boxSizing: 'border-box',
+              maxWidth: '100%',
+              border: `2px solid ${dark ? '#3b4a3f' : '#b98a4e'}`,
+              background: dark
+                ? 'radial-gradient(ellipse at center, #1d3b34 0%, #142a26 60%, #0e1f1d 100%)'
+                : 'radial-gradient(ellipse at center, #f6e7c8 0%, #ecd3a6 60%, #dfbf8a 100%)',
+              boxShadow: dark ? 'inset 0 0 40px rgba(0,0,0,0.45)' : 'inset 0 0 36px rgba(146, 94, 32, 0.22)',
+              display: 'grid',
+              gap: wideTable ? 8 : 6,
+              ...(wideTable
+                ? nSeats === 8
+                  ? {
+                      gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+                      gridTemplateRows: 'auto minmax(120px, auto) auto auto',
+                    }
+                  : nSeats === 6
+                    ? {
+                        gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+                        gridTemplateRows: 'auto minmax(120px, auto) auto',
+                      }
+                    : nSeats === 5
+                      ? {
+                          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                          gridTemplateRows: 'auto minmax(120px, auto) auto',
+                        }
+                      : {
+                          gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr)',
+                          gridTemplateRows: 'auto minmax(100px, auto) auto',
+                        }
+                : { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }),
+            }}
+          >
+            {state.players.map((p) => renderSeat(p))}
+
+            {/* 牌桌中央：回合播报 + 判定 + 响应/选牌 */}
+            <div
+              data-table-center
+              style={{
+                ...centerPlacement,
+                minWidth: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                gap: 6,
+                padding: wideTable ? 8 : 6,
+                borderRadius: 12,
+                boxSizing: 'border-box',
+                background: dark ? 'rgba(8, 16, 15, 0.55)' : 'rgba(255, 250, 238, 0.72)',
+                border: `1px dashed ${dark ? '#3f5a50' : '#c9a46a'}`,
+              }}
+            >
+              <div
+                style={{
+                  padding: '6px 9px',
+                  borderRadius: 9,
+                  border: '1.5px solid #f59e0b',
+                  background: dark ? '#292214' : '#fffbeb',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 3,
+                  fontSize: 12,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+                  <span style={{ fontWeight: 700, color: dark ? '#fcd34d' : '#b45309' }}>
+                    ▶ 当前回合：{fmt(`${curPlayer.name}（${curPlayer.general.name}`)} · {getStageLabel(state)}）
+                  </span>
+                  <span style={{ fontSize: 11, color: theme.text.secondary }}>
+                    第 {state.round} 轮 · 牌堆 {state.deck.length} · 弃牌 {state.discard.length}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, color: theme.text.primary }}>
+                  <strong>最近动作：</strong>
+                  {fmt(state.lastAction || state.log[0]) || '对局开始'}
+                </div>
+              </div>
+
+              {/* 最新判定结果播报 */}
+              {state.lastJudge ? (
+                <div
+                  style={{
+                    ...panelStyle,
+                    padding: '5px 9px',
+                    borderColor: state.lastJudge.success ? theme.text.warning : theme.border.default,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 6,
+                    fontSize: 11.5,
+                  }}
+                >
+                  <span>
+                    <strong>【{state.lastJudge.reason}】</strong>
+                    {fmt(state.lastJudge.playerName)}：{fmt(state.lastJudge.detail)}
+                  </span>
+                  <span
+                    style={{
+                      fontWeight: 700,
+                      color: isRedSuit(state.lastJudge.card.suit) ? '#dc2626' : theme.text.primary,
+                    }}
+                  >
+                    {cardLabel(state.lastJudge.card)}
+                  </span>
+                </div>
+              ) : null}
+
+              {/* 技能进行中提示（制衡 / 青囊 / 仁德 / 选目标） */}
+              {state.phase !== 'respond' && (skillMode !== 'none' || isSelectingTarget || isMyDiscard) ? (
+                <div
+                  style={{
+                    ...panelStyle,
+                    border: '2px solid #f59e0b',
+                    background: theme.fill.warningSubtle,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    fontSize: 12.5,
+                  }}
+                >
+                  <div>{centerHint}</div>
+                  {skillMode === 'sunquan' ? (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <Button
+                        variant="primary"
+                        onClick={() => {
+                          if (zhihengIds.length > 0) {
+                            setState((prev) => useSgsActiveSkill(prev, 0, { cardIds: zhihengIds }));
+                          }
+                          resetSelection();
+                        }}
+                        label={`确认制衡(${zhihengIds.length})`}
+                      />
+                      <Button variant="quiet" onClick={resetSelection} label="取消" />
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {responsePanel}
+            </div>
+          </div>
+
+          {/* 牌桌正下方：你的手牌区 + 技能按钮 + 结束出牌 */}
           <div
             style={{
               ...panelStyle,
@@ -1401,56 +1636,10 @@ export default function SanguoshaGame() {
               gap: 8,
             }}
           >
-            {/* 头部信息：头像 + 体力 + 攻距 + 出杀次数 + 技能按钮 */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                <SgsPortrait generalId={human.general.id} size={46} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: 14 }}>你 · {human.general.name}</strong>
-                    <span style={{ fontSize: 11, color: theme.text.secondary }}>
-                      {getPlayerRoleLabel(state.mode, human)}
-                    </span>
-                    {isHumanTurn ? (
-                      <span
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 800,
-                          padding: '1px 6px',
-                          borderRadius: 999,
-                          background: '#f59e0b',
-                          color: '#fff',
-                        }}
-                      >
-                        ▶ {getStageLabel(state)}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 2, fontSize: 12 }}>
-                    <span style={{ color: '#ef4444', letterSpacing: 1 }}>
-                      {'♥'.repeat(Math.max(0, human.hp))}
-                      {'♡'.repeat(Math.max(0, human.maxHp - human.hp))} ({human.hp}/{human.maxHp})
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 11,
-                        fontWeight: 700,
-                        padding: '1px 6px',
-                        borderRadius: 5,
-                        background: dark ? '#1e3a5f' : '#eff6ff',
-                        color: dark ? '#93c5fd' : '#1d4ed8',
-                      }}
-                    >
-                      攻距 {myRange}
-                      {human.equip.weapon ? ` (${SGS_CARD_META[human.equip.weapon.kind].name})` : ''}
-                    </span>
-                    <span style={{ fontSize: 11, color: theme.text.secondary }}>
-                      出杀 {human.slashesUsed}/{myMaxSlash > 10 ? '∞' : myMaxSlash}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+              <strong style={{ fontSize: 13 }}>
+                你的手牌（{human.hand.length}）· {human.general.name}
+              </strong>
               <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                 {isMyPlay && human.general.id === 'sunquan' && !human.skillUsed ? (
                   skillMode === 'sunquan' ? (
@@ -1542,22 +1731,6 @@ export default function SanguoshaGame() {
                 ) : null}
               </div>
             </div>
-
-            {/* 技能说明 */}
-            <div style={{ fontSize: 11, color: theme.text.secondary }}>
-              <strong>【{human.general.skillName}】</strong>
-              {human.general.skillDesc}
-            </div>
-
-            {/* 玩家四格装备区 + 判定区 */}
-            <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: theme.text.secondary, marginBottom: 3 }}>
-                你的装备区{skillMode === 'sunquan' ? '（点击装备可加入制衡）' : human.general.id === 'guanyu' && isMyPlay ? '（红色装备可点击发动武圣）' : ''}
-              </div>
-              {renderEquipGrid(human, true)}
-              {renderJudgeRow(human)}
-            </div>
-
             {/* 行动提示 */}
             <div style={{ fontSize: 12, color: isMyDiscard ? '#dc2626' : theme.text.secondary }}>
               {isMyDiscard
