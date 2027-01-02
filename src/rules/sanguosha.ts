@@ -2,7 +2,8 @@ export type SgsSuit = 'spade' | 'heart' | 'club' | 'diamond';
 export type SgsRank = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 export type SgsFaction = 'wei' | 'shu' | 'wu' | 'qun';
 export type SgsRole = 'lord' | 'loyalist' | 'rebel' | 'renegade';
-export type SgsMode = 'five' | 'duel';
+export type SgsMode = 'five' | 'eight' | '3v3' | 'duel';
+export type SgsTeam = 'red' | 'blue';
 
 export type SgsCardKind =
   | 'slash'
@@ -56,6 +57,7 @@ export interface SgsPlayer {
   name: string;
   isHuman: boolean;
   role: SgsRole;
+  team?: SgsTeam;
   roleRevealed: boolean;
   general: SgsGeneral;
   hp: number;
@@ -75,6 +77,31 @@ export interface SgsJudgeRecord {
   card: SgsCard;
   success: boolean;
   detail: string;
+}
+
+export type SgsCardZonePick =
+  | { zone: 'hand' }
+  | { zone: 'equip'; slot: SgsEquipSlot }
+  | { zone: 'judge'; cardId: number };
+
+export interface SgsCardPickOption {
+  pick: SgsCardZonePick;
+  label: string;
+  card?: SgsCard;
+}
+
+export interface SgsDistanceDetail {
+  base: number;
+  final: number;
+  atkHorseName: string | null;
+  defHorseName: string | null;
+}
+
+export interface SgsAoeResume {
+  type: 'aoeSlash' | 'aoeDodge';
+  sourceId: number;
+  sourceCard?: SgsCard;
+  queue: number[];
 }
 
 export type SgsPending =
@@ -120,6 +147,18 @@ export type SgsPending =
       type: 'guanxing';
       playerId: number;
       cards: SgsCard[];
+    }
+  | {
+      type: 'pickTargetCard';
+      action: 'dismantle' | 'snatch';
+      playerId: number;
+      targetId: number;
+    }
+  | {
+      type: 'fankui';
+      playerId: number;
+      sourceId: number;
+      resumeAoe?: SgsAoeResume;
     };
 
 export type SgsPhase = 'play' | 'respond' | 'discard' | 'over';
@@ -134,6 +173,8 @@ export interface SgsState {
   discard: SgsCard[];
   pending: SgsPending | null;
   lastJudge: SgsJudgeRecord | null;
+  lastAction?: string;
+  aiStepsThisTurn?: number;
   log: string[];
   winnerText: string | null;
   rngState: number;
@@ -155,43 +196,60 @@ export const SGS_ROLE_LABEL: Record<SgsRole, string> = {
   renegade: '内奸',
 };
 
+export function getPlayerRoleLabel(mode: SgsMode, player: SgsPlayer): string {
+  if (mode === '3v3') {
+    const side = player.team === 'blue' ? '蓝方' : '红方';
+    return `${side}·${player.role === 'lord' ? '主帅' : '前锋'}`;
+  }
+  return SGS_ROLE_LABEL[player.role];
+}
+
+export const SGS_EQUIP_SLOTS: SgsEquipSlot[] = ['weapon', 'armor', 'atkHorse', 'defHorse'];
+
+export const SGS_EQUIP_SLOT_LABEL: Record<SgsEquipSlot, string> = {
+  weapon: '武器',
+  armor: '防具',
+  atkHorse: '进攻马(-1)',
+  defHorse: '防御马(+1)',
+};
+
 export const SGS_GENERALS: SgsGeneral[] = [
   { id: 'caocao', name: '曹操', faction: 'wei', maxHp: 4, skillName: '奸雄', skillDesc: '受伤后获得造成伤害的牌（无牌则摸 1 张）。' },
-  { id: 'simayi', name: '司马懿', faction: 'wei', maxHp: 3, skillName: '反馈', skillDesc: '受到伤害后，随机抽取伤害来源 1 张手牌。' },
+  { id: 'simayi', name: '司马懿', faction: 'wei', maxHp: 3, skillName: '反馈', skillDesc: '受到伤害后，可从伤害来源的手牌或装备区获得 1 张牌。' },
   { id: 'guojia', name: '郭嘉', faction: 'wei', maxHp: 3, skillName: '遗计', skillDesc: '每受到 1 点伤害，立即摸 2 张牌。' },
-  { id: 'liubei', name: '刘备', faction: 'shu', maxHp: 4, skillName: '仁德', skillDesc: '出牌阶段每回合限一次：弃 2 张手牌回 1 血，或分 1 张手牌给友方。' },
-  { id: 'guanyu', name: '关羽', faction: 'shu', maxHp: 4, skillName: '武圣', skillDesc: '所有红色手牌（♥/♦）均可当【杀】打出。' },
+  { id: 'liubei', name: '刘备', faction: 'shu', maxHp: 4, skillName: '仁德', skillDesc: '出牌阶段限一次：弃 2 张手牌回 1 血，或分 1 张手牌给友方。' },
+  { id: 'guanyu', name: '关羽', faction: 'shu', maxHp: 4, skillName: '武圣', skillDesc: '可将任意一张红色牌（含手牌与装备区）当【杀】使用或打出。' },
   { id: 'zhangfei', name: '张飞', faction: 'shu', maxHp: 4, skillName: '咆哮', skillDesc: '出牌阶段使用【杀】无次数限制。' },
-  { id: 'zhaoyun', name: '赵云', faction: 'shu', maxHp: 4, skillName: '龙胆', skillDesc: '【杀】可当【闪】打出，【闪】可当【杀】打出。' },
-  { id: 'zhugeliang', name: '诸葛亮', faction: 'shu', maxHp: 3, skillName: '空城·观星', skillDesc: '无手牌时不能成为【杀】/【决斗】目标；回合开始观星看牌堆顶 2 张。' },
-  { id: 'sunquan', name: '孙权', faction: 'wu', maxHp: 4, skillName: '制衡', skillDesc: '出牌阶段每回合限一次，弃置已选/全部手牌并摸等量张牌。' },
-  { id: 'zhouyu', name: '周瑜', faction: 'wu', maxHp: 3, skillName: '英姿', skillDesc: '摸牌阶段额外多摸 1 张牌（共摸 3 张）。' },
-  { id: 'lvbu', name: '吕布', faction: 'qun', maxHp: 4, skillName: '无双', skillDesc: '打出的【杀】需要目标出两张【闪】才能抵消。' },
-  { id: 'huatuo', name: '华佗', faction: 'qun', maxHp: 3, skillName: '青囊', skillDesc: '出牌阶段每回合限一次，弃 1 张红色牌为自己或友方回 1 血。' },
+  { id: 'zhaoyun', name: '赵云', faction: 'shu', maxHp: 4, skillName: '龙胆', skillDesc: '【杀】可当【闪】打出，【闪】可当【杀】使用。' },
+  { id: 'zhugeliang', name: '诸葛亮', faction: 'shu', maxHp: 3, skillName: '观星·空城', skillDesc: '回合开始观星 2 张牌；无手牌时不能成为【杀】或【决斗】目标。' },
+  { id: 'sunquan', name: '孙权', faction: 'wu', maxHp: 4, skillName: '制衡', skillDesc: '出牌阶段限一次，可弃置任意张手牌和/或装备区牌，摸等量牌。' },
+  { id: 'zhouyu', name: '周瑜', faction: 'wu', maxHp: 3, skillName: '英姿', skillDesc: '摸牌阶段多摸 1 张牌（每回合摸 3 张）。' },
+  { id: 'lvbu', name: '吕布', faction: 'qun', maxHp: 4, skillName: '无双', skillDesc: '你打出的【杀】需要目标连续打出 2 张【闪】才能抵消。' },
+  { id: 'huatuo', name: '华佗', faction: 'qun', maxHp: 3, skillName: '青囊·急救', skillDesc: '出牌阶段限一次弃任意 1 张手牌回 1 血；回合外可用任意红色牌（含装备）当【桃】救濒死角色。' },
 ];
 
 export const SGS_CARD_META: Record<
   SgsCardKind,
-  { name: string; category: SgsCardCategory; desc: string; slot?: SgsEquipSlot }
+  { name: string; category: SgsCardCategory; desc: string; slot?: SgsEquipSlot; range?: number }
 > = {
-  slash: { name: '杀', category: 'basic', desc: '对攻击范围内 1 名角色造成 1 点伤害（每回合限 1 次）。' },
-  dodge: { name: '闪', category: 'basic', desc: '抵消一次【杀】或【万箭齐发】的伤害。' },
-  peach: { name: '桃', category: 'basic', desc: '回复 1 点体力；濒死时也可用来救命。' },
-  dismantle: { name: '过河拆桥', category: 'trick', desc: '弃置任意 1 名其他角色的 1 张手牌、装备或判定牌。' },
-  snatch: { name: '顺手牵羊', category: 'trick', desc: '获得距离 1 以内 1 名角色的 1 张牌。' },
+  slash: { name: '杀', category: 'basic', desc: '对攻击范围内的 1 名角色造成 1 点伤害（需用【闪】抵消）。' },
+  dodge: { name: '闪', category: 'basic', desc: '响应【杀】或【万箭齐发】，抵消本次攻击。' },
+  peach: { name: '桃', category: 'basic', desc: '回复 1 点体力，或在濒死时救回 1 点体力。' },
+  dismantle: { name: '过河拆桥', category: 'trick', desc: '选择并弃置任意 1 名其他角色的手牌、装备或判定区 1 张牌。' },
+  snatch: { name: '顺手牵羊', category: 'trick', desc: '对距离 1 以内的其他角色，选择并顺走其手牌、装备或判定区 1 张牌。' },
   exnihilo: { name: '无中生有', category: 'trick', desc: '立即摸 2 张牌。' },
-  duel: { name: '决斗', category: 'trick', desc: '与目标轮流出【杀】，先不出者受 1 点伤害。' },
-  barbarians: { name: '南蛮入侵', category: 'trick', desc: '所有其他角色需打出【杀】，否则受 1 点伤害。' },
-  arrows: { name: '万箭齐发', category: 'trick', desc: '所有其他角色需打出【闪】，否则受 1 点伤害。' },
-  peachGarden: { name: '桃园结义', category: 'trick', desc: '所有存活且受伤的角色各回复 1 点体力。' },
-  harvest: { name: '五谷丰登', category: 'trick', desc: '亮出存活人数张牌，各人依次摸取 1 张。' },
-  nullify: { name: '无懈可击', category: 'trick', desc: '抵消一次锦囊牌或延时锦囊对自己的生效。' },
-  indulgence: { name: '乐不思蜀', category: 'delay', desc: '置入目标判定区：其回合判定非♥则跳过出牌阶段。' },
-  lightning: { name: '闪电', category: 'delay', desc: '置入自己判定区：判定♠2–9受 3 点雷伤，否则传给下家。' },
-  crossbow: { name: '诸葛连弩', category: 'equip', slot: 'weapon', desc: '武器（范围 1）：出牌阶段使用【杀】无次数限制。' },
-  blade: { name: '青龙偃月刀', category: 'equip', slot: 'weapon', desc: '武器（范围 3）：你的【杀】被【闪】抵消时，可再追出一张【杀】。' },
-  eightDiagram: { name: '八卦阵', category: 'equip', slot: 'armor', desc: '防具：需打出【闪】时可先判定，红色牌视为打出【闪】。' },
-  chitu: { name: '赤兔', category: 'equip', slot: 'atkHorse', desc: '进攻马（-1）：计算你与其他角色的距离 -1。' },
+  duel: { name: '决斗', category: 'trick', desc: '与目标轮流打出【杀】，先无【杀】者受 1 点伤害。' },
+  barbarians: { name: '南蛮入侵', category: 'trick', desc: '所有其他角色依次打出【杀】，否则受 1 点伤害。' },
+  arrows: { name: '万箭齐发', category: 'trick', desc: '所有其他角色依次打出【闪】，否则受 1 点伤害。' },
+  peachGarden: { name: '桃园结义', category: 'trick', desc: '所有已受伤角色各回复 1 点体力。' },
+  harvest: { name: '五谷丰登', category: 'trick', desc: '所有存活角色各摸 1 张牌。' },
+  nullify: { name: '无懈可击', category: 'trick', desc: '抵消一张锦囊牌对你产生的效果。' },
+  indulgence: { name: '乐不思蜀', category: 'delay', desc: '置入目标判定区；若判定牌不为红桃，跳过出牌阶段。' },
+  lightning: { name: '闪电', category: 'delay', desc: '置入判定区；若判定为 ♠2-9 受 3 点雷伤，否则传给下家。' },
+  crossbow: { name: '诸葛连弩', category: 'equip', slot: 'weapon', range: 1, desc: '攻击范围 1，出牌阶段使用【杀】无次数限制。' },
+  blade: { name: '青龙偃月刀', category: 'equip', slot: 'weapon', range: 3, desc: '攻击范围 3；【杀】被闪避后可再追出一张【杀】。' },
+  eightDiagram: { name: '八卦阵', category: 'equip', slot: 'armor', desc: '需出【闪】时可判定：红色花色视为打出【闪】。' },
+  chitu: { name: '赤兔', category: 'equip', slot: 'atkHorse', desc: '进攻马（-1）：你计算与其他角色的距离 -1。' },
   dilu: { name: '的卢', category: 'equip', slot: 'defHorse', desc: '防御马（+1）：其他角色计算与你的距离 +1。' },
 };
 
@@ -219,11 +277,11 @@ export function rankText(rank: SgsRank): string {
 }
 
 export function cardLabel(card: SgsCard): string {
-  return `${suitText(card.suit)}${rankText(card.rank)} ${SGS_CARD_META[card.kind].name}`;
+  return `${SGS_CARD_META[card.kind].name}（${suitText(card.suit)}${rankText(card.rank)}）`;
 }
 
 function nextRand(state: { rngState: number }): number {
-  state.rngState = (Math.imul(state.rngState, 1664525) + 1013904223) >>> 0;
+  state.rngState = (state.rngState * 1664525 + 1013904223) >>> 0;
   return state.rngState / 0x100000000;
 }
 
@@ -237,52 +295,51 @@ function shuffleWith<T>(arr: T[], rng: { rngState: number }): T[] {
 }
 
 export function buildSgsDeck(rng: { rngState: number }): SgsCard[] {
-  const spec: Array<[SgsCardKind, SgsSuit, SgsRank]> = [
-    // 杀 (24)
-    ['slash', 'spade', 7], ['slash', 'spade', 8], ['slash', 'spade', 8], ['slash', 'spade', 9],
-    ['slash', 'spade', 9], ['slash', 'spade', 10], ['slash', 'spade', 10],
-    ['slash', 'club', 2], ['slash', 'club', 3], ['slash', 'club', 4], ['slash', 'club', 5],
-    ['slash', 'club', 6], ['slash', 'club', 7], ['slash', 'club', 8], ['slash', 'club', 9],
-    ['slash', 'club', 10], ['slash', 'club', 11],
+  const specs: Array<[SgsCardKind, SgsSuit, SgsRank]> = [
+    // 22 张杀
+    ['slash', 'spade', 7], ['slash', 'spade', 8], ['slash', 'spade', 9], ['slash', 'spade', 10],
+    ['slash', 'spade', 8], ['slash', 'spade', 9], ['slash', 'club', 2], ['slash', 'club', 3],
+    ['slash', 'club', 4], ['slash', 'club', 5], ['slash', 'club', 6], ['slash', 'club', 7],
+    ['slash', 'club', 8], ['slash', 'club', 9], ['slash', 'club', 10], ['slash', 'club', 11],
     ['slash', 'heart', 10], ['slash', 'heart', 10], ['slash', 'heart', 11],
-    ['slash', 'diamond', 6], ['slash', 'diamond', 7], ['slash', 'diamond', 8], ['slash', 'diamond', 9],
-    // 闪 (14)
+    ['slash', 'diamond', 6], ['slash', 'diamond', 7], ['slash', 'diamond', 8],
+    // 14 张闪
     ['dodge', 'heart', 2], ['dodge', 'heart', 2], ['dodge', 'heart', 13],
-    ['dodge', 'diamond', 2], ['dodge', 'diamond', 2], ['dodge', 'diamond', 3], ['dodge', 'diamond', 4],
-    ['dodge', 'diamond', 5], ['dodge', 'diamond', 6], ['dodge', 'diamond', 7], ['dodge', 'diamond', 8],
-    ['dodge', 'diamond', 9], ['dodge', 'diamond', 10], ['dodge', 'diamond', 11],
-    // 桃 (8)
+    ['dodge', 'diamond', 2], ['dodge', 'diamond', 2], ['dodge', 'diamond', 3],
+    ['dodge', 'diamond', 4], ['dodge', 'diamond', 5], ['dodge', 'diamond', 6],
+    ['dodge', 'diamond', 7], ['dodge', 'diamond', 8], ['dodge', 'diamond', 9],
+    ['dodge', 'diamond', 10], ['dodge', 'diamond', 11],
+    // 8 张桃
     ['peach', 'heart', 3], ['peach', 'heart', 4], ['peach', 'heart', 6], ['peach', 'heart', 7],
     ['peach', 'heart', 8], ['peach', 'heart', 9], ['peach', 'heart', 12], ['peach', 'diamond', 12],
-    // 锦囊
-    ['dismantle', 'spade', 3], ['dismantle', 'spade', 4], ['dismantle', 'spade', 12],
-    ['dismantle', 'club', 3], ['dismantle', 'club', 4], ['dismantle', 'heart', 12],
-    ['snatch', 'spade', 3], ['snatch', 'spade', 4], ['snatch', 'spade', 11],
-    ['snatch', 'diamond', 3], ['snatch', 'diamond', 4],
+    // 经典锦囊
+    ['dismantle', 'spade', 3], ['dismantle', 'spade', 4], ['dismantle', 'club', 3], ['dismantle', 'heart', 12],
+    ['snatch', 'spade', 3], ['snatch', 'spade', 4], ['snatch', 'diamond', 3], ['snatch', 'diamond', 4],
     ['exnihilo', 'heart', 7], ['exnihilo', 'heart', 8], ['exnihilo', 'heart', 9], ['exnihilo', 'heart', 11],
     ['duel', 'spade', 1], ['duel', 'club', 1], ['duel', 'diamond', 1],
-    ['barbarians', 'spade', 7], ['barbarians', 'spade', 13], ['barbarians', 'club', 7],
-    ['arrows', 'heart', 1], ['arrows', 'heart', 1],
-    ['peachGarden', 'heart', 1], ['peachGarden', 'heart', 1],
-    ['harvest', 'heart', 3], ['harvest', 'heart', 4],
-    ['nullify', 'spade', 11], ['nullify', 'club', 12], ['nullify', 'club', 13], ['nullify', 'diamond', 12],
-    // 延时锦囊
+    ['barbarians', 'spade', 7], ['barbarians', 'club', 7],
+    ['arrows', 'heart', 1],
+    ['peachGarden', 'heart', 1],
+    ['harvest', 'heart', 3],
+    ['nullify', 'spade', 11], ['nullify', 'club', 12], ['nullify', 'club', 13],
+    // 延时锦囊（判定区）
     ['indulgence', 'spade', 6], ['indulgence', 'club', 6], ['indulgence', 'heart', 6],
     ['lightning', 'spade', 1], ['lightning', 'heart', 12],
-    // 装备
+    // 装备牌
     ['crossbow', 'club', 1], ['crossbow', 'diamond', 1],
     ['blade', 'spade', 5], ['blade', 'spade', 5],
     ['eightDiagram', 'spade', 2], ['eightDiagram', 'club', 2],
-    ['chitu', 'heart', 5], ['chitu', 'diamond', 5],
+    ['chitu', 'heart', 5], ['chitu', 'diamond', 13],
     ['dilu', 'club', 5], ['dilu', 'spade', 5],
   ];
-  const cards: SgsCard[] = spec.map(([kind, suit, rank], idx) => ({
+
+  const deck: SgsCard[] = specs.map(([kind, suit, rank], idx) => ({
     id: idx + 1,
     kind,
     suit,
     rank,
   }));
-  return shuffleWith(cards, rng);
+  return shuffleWith(deck, rng);
 }
 
 function isOver(state: SgsState): boolean {
@@ -293,6 +350,10 @@ function pushLog(state: SgsState, line: string): void {
   state.log = [line, ...state.log].slice(0, 60);
 }
 
+function setLastAction(state: SgsState, text: string): void {
+  state.lastAction = text;
+}
+
 export function drawCards(state: SgsState, player: SgsPlayer, count: number): SgsCard[] {
   const drawn: SgsCard[] = [];
   for (let i = 0; i < count; i++) {
@@ -300,42 +361,61 @@ export function drawCards(state: SgsState, player: SgsPlayer, count: number): Sg
       if (state.discard.length === 0) break;
       state.deck = shuffleWith(state.discard, state);
       state.discard = [];
-      pushLog(state, '牌堆洗牌重组。');
+      pushLog(state, '牌堆已空，重新洗入弃牌堆。');
     }
-    const card = state.deck.pop();
-    if (card) {
-      player.hand.push(card);
-      drawn.push(card);
-    }
+    const c = state.deck.pop();
+    if (!c) break;
+    player.hand.push(c);
+    drawn.push(c);
   }
   return drawn;
 }
 
 export function drawJudgeCard(state: SgsState): SgsCard | null {
-  if (state.deck.length === 0) {
-    if (state.discard.length === 0) return null;
+  if (state.deck.length === 0 && state.discard.length > 0) {
     state.deck = shuffleWith(state.discard, state);
     state.discard = [];
   }
-  const card = state.deck.pop() ?? null;
-  if (card) state.discard.push(card);
-  return card;
+  const c = state.deck.pop() ?? null;
+  if (c) state.discard.push(c);
+  return c;
 }
 
-export function seatDistance(state: SgsState, fromId: number, toId: number): number {
+export function baseSeatDistance(state: SgsState, fromId: number, toId: number): number {
   if (fromId === toId) return 0;
   const aliveIds = state.players.filter((p) => p.alive).map((p) => p.id);
   const i = aliveIds.indexOf(fromId);
   const j = aliveIds.indexOf(toId);
   if (i === -1 || j === -1) return 99;
   const n = aliveIds.length;
-  const raw = Math.min((j - i + n) % n, (i - j + n) % n);
+  return Math.min((j - i + n) % n, (i - j + n) % n);
+}
+
+export function getDistanceDetail(state: SgsState, fromId: number, toId: number): SgsDistanceDetail {
+  if (fromId === toId) {
+    return { base: 0, final: 0, atkHorseName: null, defHorseName: null };
+  }
+  const base = baseSeatDistance(state, fromId, toId);
+  if (base >= 99) {
+    return { base: 99, final: 99, atkHorseName: null, defHorseName: null };
+  }
   const from = state.players[fromId];
   const to = state.players[toId];
-  let dist = raw;
-  if (from.equip.atkHorse) dist -= 1;
-  if (to.equip.defHorse) dist += 1;
-  return Math.max(1, dist);
+  const atkHorseName = from?.equip.atkHorse ? SGS_CARD_META[from.equip.atkHorse.kind].name : null;
+  const defHorseName = to?.equip.defHorse ? SGS_CARD_META[to.equip.defHorse.kind].name : null;
+  let dist = base;
+  if (atkHorseName) dist -= 1;
+  if (defHorseName) dist += 1;
+  return {
+    base,
+    final: Math.max(1, dist),
+    atkHorseName,
+    defHorseName,
+  };
+}
+
+export function seatDistance(state: SgsState, fromId: number, toId: number): number {
+  return getDistanceDetail(state, fromId, toId).final;
 }
 
 export function attackRange(player: SgsPlayer): number {
@@ -367,6 +447,17 @@ export function canUseAsDodge(player: SgsPlayer, card: SgsCard): boolean {
   return false;
 }
 
+export function hasAnySlashCard(player: SgsPlayer): boolean {
+  if (player.hand.some((c) => canUseAsSlash(player, c))) return true;
+  if (player.general.id === 'guanyu') {
+    return SGS_EQUIP_SLOTS.some((slot) => {
+      const eq = player.equip[slot];
+      return Boolean(eq && isRedSuit(eq.suit));
+    });
+  }
+  return false;
+}
+
 export function hasAnyCardOnField(p: SgsPlayer): boolean {
   return (
     p.hand.length > 0 ||
@@ -375,14 +466,167 @@ export function hasAnyCardOnField(p: SgsPlayer): boolean {
   );
 }
 
+export function getSelectableTargetCards(target: SgsPlayer, includeJudges: boolean): SgsCardPickOption[] {
+  const options: SgsCardPickOption[] = [];
+  if (target.hand.length > 0) {
+    options.push({
+      pick: { zone: 'hand' },
+      label: `手牌（暗抽 1 张，共 ${target.hand.length} 张）`,
+    });
+  }
+  for (const slot of SGS_EQUIP_SLOTS) {
+    const eq = target.equip[slot];
+    if (eq) {
+      options.push({
+        pick: { zone: 'equip', slot },
+        label: `${SGS_EQUIP_SLOT_LABEL[slot]}：${suitText(eq.suit)}${rankText(eq.rank)} ${SGS_CARD_META[eq.kind].name}`,
+        card: eq,
+      });
+    }
+  }
+  if (includeJudges) {
+    for (const j of target.judges) {
+      options.push({
+        pick: { zone: 'judge', cardId: j.id },
+        label: `判定：${suitText(j.suit)}${rankText(j.rank)} ${SGS_CARD_META[j.kind].name}`,
+        card: j,
+      });
+    }
+  }
+  return options;
+}
+
+function findPlayerEquipSlot(player: SgsPlayer, cardId: number): SgsEquipSlot | null {
+  for (const slot of SGS_EQUIP_SLOTS) {
+    if (player.equip[slot]?.id === cardId) return slot;
+  }
+  return null;
+}
+
+export function canUseEquipAsWushengSlash(
+  state: SgsState,
+  player: SgsPlayer,
+  slot: SgsEquipSlot,
+  targetId?: number,
+): { ok: boolean; reason?: string } {
+  if (player.general.id !== 'guanyu') return { ok: false, reason: '非关羽不可用装备发动武圣' };
+  const eq = player.equip[slot];
+  if (!eq) return { ok: false, reason: '该槽位无装备' };
+  if (!isRedSuit(eq.suit)) return { ok: false, reason: '武圣仅可将红色牌当【杀】' };
+
+  const withoutEquip: SgsPlayer = {
+    ...player,
+    equip: { ...player.equip, [slot]: null },
+  };
+  if (player.slashesUsed >= maxSlashesPerTurn(withoutEquip)) {
+    return {
+      ok: false,
+      reason: slot === 'weapon' && eq.kind === 'crossbow' ? '已依赖诸葛连弩出杀，不可将连弩当【杀】' : '本回合出杀已达上限',
+    };
+  }
+
+  const rangeWithout = attackRange(withoutEquip);
+  const checkTarget = (t: SgsPlayer): { ok: boolean; reason?: string } => {
+    if (!t.alive) return { ok: false, reason: '已阵亡' };
+    if (t.id === player.id) return { ok: false, reason: '不能指定自己' };
+    if (t.general.id === 'zhugeliang' && t.hand.length === 0) return { ok: false, reason: '空城不可选' };
+    const base = baseSeatDistance(state, player.id, t.id);
+    let dist = base;
+    if (withoutEquip.equip.atkHorse) dist -= 1;
+    if (t.equip.defHorse) dist += 1;
+    const finalDist = Math.max(1, dist);
+    if (finalDist > rangeWithout) {
+      return {
+        ok: false,
+        reason: `卸下${SGS_CARD_META[eq.kind].name}后距 ${finalDist} > 攻距 ${rangeWithout}，够不着`,
+      };
+    }
+    return { ok: true };
+  };
+
+  if (targetId !== undefined) {
+    const t = state.players[targetId];
+    if (!t) return { ok: false, reason: '无效目标' };
+    return checkTarget(t);
+  }
+
+  const anyValid = state.players.some((t) => t.id !== player.id && checkTarget(t).ok);
+  if (!anyValid) {
+    return { ok: false, reason: `卸下${SGS_CARD_META[eq.kind].name}后无攻击范围内的目标` };
+  }
+  return { ok: true };
+}
+
+export function getTargetInvalidReason(
+  state: SgsState,
+  playerId: number,
+  card: SgsCard,
+  targetId: number,
+  equipSlot?: SgsEquipSlot,
+): string | null {
+  const p = state.players[playerId];
+  const t = state.players[targetId];
+  if (!p || !p.alive) return '无法出牌';
+  if (!t || !t.alive) return '已阵亡';
+  if (t.id === p.id) return '不能指定自己';
+
+  if (equipSlot) {
+    const res = canUseEquipAsWushengSlash(state, p, equipSlot, targetId);
+    return res.ok ? null : (res.reason ?? '不可指定');
+  }
+
+  const isWushengOther =
+    p.general.id === 'guanyu' &&
+    isRedSuit(card.suit) &&
+    (card.kind === 'peach' || SGS_CARD_META[card.kind].category === 'equip' || card.kind === 'dodge');
+  const isLongdanSlash = p.general.id === 'zhaoyun' && card.kind === 'dodge';
+
+  if (card.kind === 'slash' || isWushengOther || isLongdanSlash) {
+    if (p.slashesUsed >= maxSlashesPerTurn(p)) return '本回合出杀已达上限';
+    if (t.general.id === 'zhugeliang' && t.hand.length === 0) return '空城不可选';
+    const dist = seatDistance(state, p.id, t.id);
+    const range = attackRange(p);
+    if (dist > range) return `距 ${dist} > 攻距 ${range}，够不着`;
+    return null;
+  }
+
+  if (card.kind === 'snatch') {
+    const dist = seatDistance(state, p.id, t.id);
+    if (dist > 1) return `顺手需距 1（当前距 ${dist}）`;
+    if (!hasAnyCardOnField(t)) return '无牌可顺';
+    return null;
+  }
+
+  if (card.kind === 'dismantle') {
+    if (!hasAnyCardOnField(t)) return '无牌可拆';
+    return null;
+  }
+
+  if (card.kind === 'duel') {
+    if (t.general.id === 'zhugeliang' && t.hand.length === 0) return '空城不可选';
+    return null;
+  }
+
+  if (card.kind === 'indulgence') {
+    if (t.judges.some((j) => j.kind === 'indulgence')) return '已有乐不思蜀';
+    return null;
+  }
+
+  return null;
+}
+
 export function canPlaySgsCard(state: SgsState, playerId: number, card: SgsCard, targetId?: number): boolean {
   if (state.phase !== 'play' || state.turn !== playerId) return false;
   const p = state.players[playerId];
   if (!p || !p.alive) return false;
 
+  // Check if card is in equipment zone (Guan Yu Wusheng)
+  const equipSlot = findPlayerEquipSlot(p, card.id);
+  if (equipSlot) {
+    return canUseEquipAsWushengSlash(state, p, equipSlot, targetId).ok;
+  }
+
   const isSlash = canUseAsSlash(p, card);
-  // Note: for Guan Yu, red non-slash cards like peach/trick can still be played as themselves OR as slash when targeting someone.
-  // If targetId is given and card is red non-slash non-targetable, Guan Yu can use it as slash.
   if (card.kind === 'peach') {
     if (targetId !== undefined && p.general.id === 'guanyu' && isRedSuit(card.suit) && targetId !== playerId) {
       return canSlashTarget(state, p, targetId);
@@ -468,19 +712,69 @@ function removeFromHand(player: SgsPlayer, cardId: number): SgsCard | null {
   return card;
 }
 
+function removeFromHandOrEquip(player: SgsPlayer, cardId: number): { card: SgsCard; from: 'hand' | SgsEquipSlot } | null {
+  const handCard = removeFromHand(player, cardId);
+  if (handCard) return { card: handCard, from: 'hand' };
+  for (const slot of SGS_EQUIP_SLOTS) {
+    const eq = player.equip[slot];
+    if (eq && eq.id === cardId) {
+      player.equip[slot] = null;
+      return { card: eq, from: slot };
+    }
+  }
+  return null;
+}
+
+function removeOneRedCardForJijiu(player: SgsPlayer): { card: SgsCard; fromEquip: boolean } | null {
+  const hIdx = player.hand.findIndex((c) => isRedSuit(c.suit));
+  if (hIdx !== -1) {
+    const [card] = player.hand.splice(hIdx, 1);
+    return { card, fromEquip: false };
+  }
+  for (const slot of SGS_EQUIP_SLOTS) {
+    const eq = player.equip[slot];
+    if (eq && isRedSuit(eq.suit)) {
+      player.equip[slot] = null;
+      return { card: eq, fromEquip: true };
+    }
+  }
+  return null;
+}
+
 function checkWinner(state: SgsState): boolean {
   const alive = state.players.filter((p) => p.alive);
   if (state.mode === 'duel') {
     if (alive.length <= 1) {
-      const winner = alive[0];
       state.phase = 'over';
       state.pending = null;
-      state.winnerText = winner
-        ? winner.isHuman
-          ? `单挑胜利！${winner.general.name} 击败对手。`
-          : `单挑落败，${winner.general.name} 获胜。`
-        : '双方同归于尽。';
+      const w = alive[0];
+      state.winnerText = w ? `${w.name}（${w.general.name}）赢得 1v1 单挑！` : '双方同归于尽。';
       pushLog(state, state.winnerText);
+      setLastAction(state, state.winnerText);
+      return true;
+    }
+    return false;
+  }
+
+  if (state.mode === '3v3') {
+    const redLord = state.players.find((p) => p.team === 'red' && p.role === 'lord');
+    const blueLord = state.players.find((p) => p.team === 'blue' && p.role === 'lord');
+    const redAlive = alive.filter((p) => p.team === 'red').length;
+    const blueAlive = alive.filter((p) => p.team === 'blue').length;
+    if (!blueLord || !blueLord.alive || blueAlive === 0) {
+      state.phase = 'over';
+      state.pending = null;
+      state.winnerText = '蓝方主帅阵亡，红方阵营获胜！';
+      pushLog(state, state.winnerText);
+      setLastAction(state, state.winnerText);
+      return true;
+    }
+    if (!redLord || !redLord.alive || redAlive === 0) {
+      state.phase = 'over';
+      state.pending = null;
+      state.winnerText = '红方主帅阵亡，蓝方阵营获胜！';
+      pushLog(state, state.winnerText);
+      setLastAction(state, state.winnerText);
       return true;
     }
     return false;
@@ -500,6 +794,7 @@ function checkWinner(state: SgsState): boolean {
       state.winnerText = '主公阵亡，反贼阵营获胜！';
     }
     pushLog(state, state.winnerText);
+    setLastAction(state, state.winnerText);
     return true;
   }
 
@@ -509,9 +804,45 @@ function checkWinner(state: SgsState): boolean {
     for (const p of state.players) p.roleRevealed = true;
     state.winnerText = '反贼与内奸全灭，主公与忠臣获胜！';
     pushLog(state, state.winnerText);
+    setLastAction(state, state.winnerText);
     return true;
   }
   return false;
+}
+
+function executeCardPick(
+  state: SgsState,
+  target: SgsPlayer,
+  pick: SgsCardZonePick,
+): { card: SgsCard; zoneLabel: string } | null {
+  if (pick.zone === 'hand') {
+    if (target.hand.length === 0) return null;
+    const idx = Math.floor(nextRand(state) * target.hand.length);
+    const [card] = target.hand.splice(idx, 1);
+    return { card, zoneLabel: '手牌' };
+  }
+  if (pick.zone === 'equip') {
+    const eq = target.equip[pick.slot];
+    if (!eq) return null;
+    target.equip[pick.slot] = null;
+    return { card: eq, zoneLabel: `装备区(${SGS_EQUIP_SLOT_LABEL[pick.slot]})` };
+  }
+  if (pick.zone === 'judge') {
+    const idx = target.judges.findIndex((j) => j.id === pick.cardId);
+    if (idx === -1) return null;
+    const [card] = target.judges.splice(idx, 1);
+    return { card, zoneLabel: '判定区' };
+  }
+  return null;
+}
+
+function pickBestFankuiOptionForAi(target: SgsPlayer): SgsCardZonePick | null {
+  if (target.equip.armor) return { zone: 'equip', slot: 'armor' };
+  if (target.equip.weapon) return { zone: 'equip', slot: 'weapon' };
+  if (target.equip.defHorse) return { zone: 'equip', slot: 'defHorse' };
+  if (target.equip.atkHorse) return { zone: 'equip', slot: 'atkHorse' };
+  if (target.hand.length > 0) return { zone: 'hand' };
+  return null;
 }
 
 export function applySgsDamage(
@@ -520,13 +851,14 @@ export function applySgsDamage(
   amount: number,
   sourceId: number | null,
   sourceCard?: SgsCard,
+  resumeAoe?: SgsAoeResume,
 ): void {
   const target = state.players[targetId];
   if (!target || !target.alive || amount <= 0) return;
   target.hp -= amount;
   pushLog(state, `${target.name}（${target.general.name}）受到 ${amount} 点伤害（剩余体力 ${target.hp}）。`);
 
-  // Dying rescue with peach
+  // Dying rescue with peach or Hua Tuo's 【急救】(outside Hua Tuo's turn, any red card from hand or equip)
   while (target.hp <= 0) {
     const peachIdx = target.hand.findIndex((c) => c.kind === 'peach');
     if (peachIdx !== -1) {
@@ -535,6 +867,18 @@ export function applySgsDamage(
       target.hp += 1;
       pushLog(state, `${target.name} 濒死自救，打出【桃】回复 1 点体力。`);
       continue;
+    }
+    if (target.general.id === 'huatuo' && state.turn !== target.id) {
+      const jijiu = removeOneRedCardForJijiu(target);
+      if (jijiu) {
+        state.discard.push(jijiu.card);
+        target.hp += 1;
+        pushLog(
+          state,
+          `${target.name} 回合外发动【急救】，将${jijiu.fromEquip ? '装备区' : ''} ${cardLabel(jijiu.card)} 当【桃】自救回复 1 血！`,
+        );
+        continue;
+      }
     }
     // Ally rescue (same camp in 5-player)
     const rescuer = state.players.find(
@@ -552,6 +896,29 @@ export function applySgsDamage(
       pushLog(state, `${rescuer.name} 伸出援手，打出【桃】救回 ${target.name}！`);
       continue;
     }
+    // Ally Hua Tuo 【急救】 outside Hua Tuo's turn
+    const huatuoRescuer = state.players.find(
+      (p) =>
+        p.alive &&
+        p.id !== target.id &&
+        p.general.id === 'huatuo' &&
+        state.turn !== p.id &&
+        isAlly(p, target) &&
+        (p.hand.some((c) => isRedSuit(c.suit)) ||
+          SGS_EQUIP_SLOTS.some((slot) => Boolean(p.equip[slot] && isRedSuit(p.equip[slot]!.suit)))),
+    );
+    if (huatuoRescuer) {
+      const jijiu = removeOneRedCardForJijiu(huatuoRescuer);
+      if (jijiu) {
+        state.discard.push(jijiu.card);
+        target.hp += 1;
+        pushLog(
+          state,
+          `${huatuoRescuer.name} 回合外发动【急救】，将${jijiu.fromEquip ? '装备区' : ''} ${cardLabel(jijiu.card)} 当【桃】救回 ${target.name}！`,
+        );
+        continue;
+      }
+    }
     break;
   }
 
@@ -559,7 +926,7 @@ export function applySgsDamage(
     target.alive = false;
     target.roleRevealed = true;
     state.discard.push(...target.hand, ...target.judges);
-    for (const slot of ['weapon', 'armor', 'atkHorse', 'defHorse'] as const) {
+    for (const slot of SGS_EQUIP_SLOTS) {
       if (target.equip[slot]) {
         state.discard.push(target.equip[slot]!);
         target.equip[slot] = null;
@@ -567,12 +934,18 @@ export function applySgsDamage(
     }
     target.hand = [];
     target.judges = [];
-    pushLog(state, `${target.name}（${target.general.name} · ${SGS_ROLE_LABEL[target.role]}）阵亡！`);
+    pushLog(state, `${target.name}（${target.general.name} · ${getPlayerRoleLabel(state.mode, target)}）阵亡！`);
+    setLastAction(state, `${target.name}（${target.general.name}）阵亡！`);
 
     if (sourceId !== null) {
       const killer = state.players[sourceId];
       if (killer && killer.alive) {
-        if (target.role === 'rebel') {
+        if (state.mode === '3v3') {
+          if (!isAlly(killer, target)) {
+            drawCards(state, killer, 3);
+            pushLog(state, `${killer.name} 击破敌方武将，奖励摸 3 张牌。`);
+          }
+        } else if (target.role === 'rebel') {
           drawCards(state, killer, 3);
           pushLog(state, `${killer.name} 击杀反贼，奖励摸 3 张牌。`);
         } else if (target.role === 'loyalist' && killer.role === 'lord') {
@@ -599,11 +972,32 @@ export function applySgsDamage(
     }
   } else if (target.general.id === 'simayi' && sourceId !== null && sourceId !== target.id) {
     const src = state.players[sourceId];
-    if (src && src.alive && src.hand.length > 0) {
-      const pick = Math.floor(nextRand(state) * src.hand.length);
-      const [stolen] = src.hand.splice(pick, 1);
-      target.hand.push(stolen);
-      pushLog(state, `${target.name} 发动【反馈】，抽取了 ${src.name} 的 1 张手牌。`);
+    if (src && src.alive) {
+      const options = getSelectableTargetCards(src, false);
+      if (options.length > 0) {
+        if (target.isHuman && options.length >= 2) {
+          state.phase = 'respond';
+          state.pending = {
+            type: 'fankui',
+            playerId: target.id,
+            sourceId: src.id,
+            resumeAoe,
+          };
+          pushLog(state, `${target.name} 可发动【反馈】，请选择获得 ${src.name} 的 1 张手牌或装备牌。`);
+        } else {
+          const chosenPick = target.isHuman ? options[0].pick : pickBestFankuiOptionForAi(src);
+          if (chosenPick) {
+            const taken = executeCardPick(state, src, chosenPick);
+            if (taken) {
+              target.hand.push(taken.card);
+              pushLog(
+                state,
+                `${target.name} 发动【反馈】，获得了 ${src.name} 的${taken.zoneLabel}${taken.zoneLabel === '手牌' ? ' 1 张' : ` ${cardLabel(taken.card)}`}。`,
+              );
+            }
+          }
+        }
+      }
     }
   } else if (target.general.id === 'guojia') {
     drawCards(state, target, amount * 2);
@@ -613,6 +1007,7 @@ export function applySgsDamage(
 
 function isAlly(a: SgsPlayer, b: SgsPlayer): boolean {
   if (a.id === b.id) return true;
+  if (a.team && b.team) return a.team === b.team;
   if (a.role === 'lord' && b.role === 'loyalist') return true;
   if (a.role === 'loyalist' && b.role === 'lord') return true;
   if (a.role === 'rebel' && b.role === 'rebel') return true;
@@ -627,36 +1022,39 @@ function tryAiNullify(state: SgsState, targetId: number, trickName: string): boo
   const [card] = target.hand.splice(idx, 1);
   state.discard.push(card);
   pushLog(state, `${target.name} 打出【无懈可击】，抵消了【${trickName}】！`);
+  setLastAction(state, `${target.name} 打出【无懈可击】抵消了【${trickName}】`);
   return true;
 }
 
-function takeOneCardFromTarget(state: SgsState, target: SgsPlayer): SgsCard | null {
+function takeOneCardFromTarget(state: SgsState, target: SgsPlayer): { card: SgsCard; zoneLabel: string } | null {
   if (target.judges.length > 0) {
-    return target.judges.pop() ?? null;
+    const card = target.judges.pop()!;
+    return { card, zoneLabel: '判定区' };
   }
   if (target.equip.armor) {
-    const c = target.equip.armor;
+    const card = target.equip.armor;
     target.equip.armor = null;
-    return c;
+    return { card, zoneLabel: '装备区(防具)' };
   }
   if (target.equip.weapon) {
-    const c = target.equip.weapon;
+    const card = target.equip.weapon;
     target.equip.weapon = null;
-    return c;
+    return { card, zoneLabel: '装备区(武器)' };
   }
   if (target.equip.defHorse) {
-    const c = target.equip.defHorse;
+    const card = target.equip.defHorse;
     target.equip.defHorse = null;
-    return c;
+    return { card, zoneLabel: '装备区(防御马)' };
   }
   if (target.equip.atkHorse) {
-    const c = target.equip.atkHorse;
+    const card = target.equip.atkHorse;
     target.equip.atkHorse = null;
-    return c;
+    return { card, zoneLabel: '装备区(进攻马)' };
   }
   if (target.hand.length > 0) {
     const idx = Math.floor(nextRand(state) * target.hand.length);
-    return target.hand.splice(idx, 1)[0] ?? null;
+    const card = target.hand.splice(idx, 1)[0];
+    if (card) return { card, zoneLabel: '手牌' };
   }
   return null;
 }
@@ -675,23 +1073,32 @@ export function createSgsMatch(mode: SgsMode, humanGeneralId = 'caocao', seed?: 
   );
   const namesPool = shuffleWith(AI_NAMES, rng);
 
-  const count = mode === 'duel' ? 2 : 5;
+  const count = mode === 'duel' ? 2 : mode === 'eight' ? 8 : mode === '3v3' ? 6 : 5;
   const roles: SgsRole[] =
     mode === 'duel'
       ? ['lord', 'rebel']
-      : shuffleWith(['lord', 'loyalist', 'rebel', 'rebel', 'renegade'] as SgsRole[], rng);
+      : mode === 'eight'
+        ? shuffleWith(['lord', 'loyalist', 'loyalist', 'rebel', 'rebel', 'rebel', 'rebel', 'renegade'] as SgsRole[], rng)
+        : mode === '3v3'
+          ? ['lord', 'loyalist', 'loyalist', 'lord', 'loyalist', 'loyalist']
+          : shuffleWith(['lord', 'loyalist', 'rebel', 'rebel', 'renegade'] as SgsRole[], rng);
+  const teams: Array<SgsTeam | undefined> =
+    mode === '3v3' ? ['red', 'blue', 'red', 'blue', 'red', 'blue'] : Array.from({ length: count }, () => undefined);
 
   const players: SgsPlayer[] = [];
   for (let i = 0; i < count; i++) {
     const gen = i === 0 ? humanGeneral : othersPool[i - 1];
     const role = roles[i];
-    const maxHp = mode === 'five' && role === 'lord' ? gen.maxHp + 1 : gen.maxHp;
+    const team = teams[i];
+    const isBossHp = (mode === 'five' || mode === 'eight' || mode === '3v3') && role === 'lord';
+    const maxHp = isBossHp ? gen.maxHp + 1 : gen.maxHp;
     players.push({
       id: i,
       name: i === 0 ? '你' : namesPool[i - 1],
       isHuman: i === 0,
       role,
-      roleRevealed: i === 0 || role === 'lord' || mode === 'duel',
+      team,
+      roleRevealed: i === 0 || role === 'lord' || mode === 'duel' || mode === '3v3',
       general: gen,
       hp: maxHp,
       maxHp,
@@ -704,7 +1111,7 @@ export function createSgsMatch(mode: SgsMode, humanGeneralId = 'caocao', seed?: 
     });
   }
 
-  const lordIdx = mode === 'five' ? players.findIndex((p) => p.role === 'lord') : 0;
+  const lordIdx = mode === 'five' || mode === 'eight' ? players.findIndex((p) => p.role === 'lord') : 0;
   const state: SgsState = {
     mode,
     round: 1,
@@ -715,6 +1122,8 @@ export function createSgsMatch(mode: SgsMode, humanGeneralId = 'caocao', seed?: 
     discard: [],
     pending: null,
     lastJudge: null,
+    lastAction: '',
+    aiStepsThisTurn: 0,
     log: [],
     winnerText: null,
     rngState: rng.rngState,
@@ -723,12 +1132,16 @@ export function createSgsMatch(mode: SgsMode, humanGeneralId = 'caocao', seed?: 
   for (const p of state.players) {
     drawCards(state, p, 4);
   }
-  pushLog(
-    state,
+  const openMsg =
     mode === 'five'
       ? `五人身份局开战！你是【${SGS_ROLE_LABEL[players[0].role]}】${players[0].general.name}，主公 ${players[state.turn].name} 先手。`
-      : `1v1 单挑开战！${players[0].general.name} 对阵 ${players[1].general.name}。`,
-  );
+      : mode === 'eight'
+        ? `八人身份局开战！你是【${SGS_ROLE_LABEL[players[0].role]}】${players[0].general.name}，主公 ${players[state.turn].name} 先手。`
+        : mode === '3v3'
+          ? `3v3 阵营战开战！你担任【红方主帅】${players[0].general.name}，击破蓝方主帅即可获胜。`
+          : `1v1 单挑开战！${players[0].general.name} 对阵 ${players[1].general.name}。`;
+  pushLog(state, openMsg);
+  setLastAction(state, openMsg);
 
   beginTurn(state, state.turn);
   return state;
@@ -736,7 +1149,6 @@ export function createSgsMatch(mode: SgsMode, humanGeneralId = 'caocao', seed?: 
 
 function runJudgePhase(state: SgsState, player: SgsPlayer): { skipPlay: boolean } {
   let skipPlay = false;
-  // Resolve top-down (LIFO)
   while (player.judges.length > 0 && player.alive && state.phase !== 'over') {
     const delayCard = player.judges.pop()!;
     if (delayCard.kind === 'lightning') {
@@ -755,11 +1167,11 @@ function runJudgePhase(state: SgsState, player: SgsPlayer): { skipPlay: boolean 
         detail: hit ? `判定 ${cardLabel(judged)}（♠2-9），天雷轰顶受 3 点伤害！` : `判定 ${cardLabel(judged)}，安全渡过，闪电传给下家。`,
       };
       pushLog(state, `${player.name}【闪电】${state.lastJudge.detail}`);
+      setLastAction(state, `${player.name}【闪电】${hit ? '命中受 3 伤' : '未命中，传给下家'}`);
       if (hit) {
         state.discard.push(delayCard);
         applySgsDamage(state, player.id, 3, null);
       } else {
-        // Pass to next alive player without lightning
         const n = state.players.length;
         let passed = false;
         for (let step = 1; step < n; step++) {
@@ -773,7 +1185,6 @@ function runJudgePhase(state: SgsState, player: SgsPlayer): { skipPlay: boolean 
         if (!passed) state.discard.push(delayCard);
       }
     } else if (delayCard.kind === 'indulgence') {
-      // Check AI nullify
       if (!player.isHuman && tryAiNullify(state, player.id, '乐不思蜀')) {
         state.discard.push(delayCard);
         continue;
@@ -791,6 +1202,7 @@ function runJudgePhase(state: SgsState, player: SgsPlayer): { skipPlay: boolean 
         detail: escaped ? `判定 ${cardLabel(judged)}（红桃），乐不思蜀失效！` : `判定 ${cardLabel(judged)}（非红桃），跳过本回合出牌阶段。`,
       };
       pushLog(state, `${player.name}【乐不思蜀】${state.lastJudge.detail}`);
+      setLastAction(state, `${player.name}【乐不思蜀】${escaped ? '红桃失效' : '生效，跳过出牌'}`);
       if (!escaped) skipPlay = true;
     }
   }
@@ -803,14 +1215,15 @@ function beginTurn(state: SgsState, turnIdx: number): void {
   if (!p || !p.alive) return;
   p.slashesUsed = 0;
   p.skillUsed = false;
+  state.aiStepsThisTurn = 0;
 
-  // Zhuge Liang Guanxing (for human: interactive prompt; for AI: keep red/good on top)
   if (p.general.id === 'zhugeliang' && p.isHuman && state.deck.length >= 2 && p.judges.length === 0) {
     const c1 = state.deck.pop()!;
     const c2 = state.deck.pop()!;
     state.phase = 'respond';
     state.pending = { type: 'guanxing', playerId: p.id, cards: [c1, c2] };
     pushLog(state, '你发动【观星】，查看牌堆顶 2 张牌。');
+    setLastAction(state, '诸葛亮发动【观星】');
     return;
   }
 
@@ -847,12 +1260,11 @@ export function resolveGuanxing(state: SgsState, putTopIds: number[]): SgsState 
   const topSet = new Set(putTopIds);
   const topCards = putTopIds.map((id) => cards.find((c) => c.id === id)).filter((c): c is SgsCard => Boolean(c));
   const bottomCards = cards.filter((c) => !topSet.has(c.id));
-  // Bottom goes to index 0 (deck.pop draws from end)
   for (const c of bottomCards) next.deck.unshift(c);
-  // Top goes to end in reverse so first selected is popped first
   for (let i = topCards.length - 1; i >= 0; i--) next.deck.push(topCards[i]);
   next.pending = null;
   pushLog(next, `${p.name}【观星】将 ${topCards.length} 张牌留在牌堆顶，${bottomCards.length} 张置底。`);
+  setLastAction(next, `你完成【观星】（留顶 ${topCards.length} / 置底 ${bottomCards.length}）`);
   finishBeginTurnAfterGuanxing(next, p);
   return next;
 }
@@ -897,11 +1309,13 @@ function resolveSlashOnTarget(state: SgsState, attacker: SgsPlayer, target: SgsP
       usedEightDiagram: false,
       canBladeChase,
     };
+    setLastAction(state, `${attacker.name} 对你打出【杀】，请响应`);
     return;
   }
 
   // AI target responds
   let dodged = 0;
+  let dodgedByDiagram = false;
   if (target.equip.armor?.kind === 'eightDiagram' && dodged < needed) {
     const judged = drawJudgeCard(state);
     if (judged) {
@@ -915,7 +1329,10 @@ function resolveSlashOnTarget(state: SgsState, attacker: SgsPlayer, target: SgsP
         detail: ok ? `判定 ${cardLabel(judged)}（红色），视为打出【闪】！` : `判定 ${cardLabel(judged)}（黑色），八卦阵失效。`,
       };
       pushLog(state, `${target.name}【八卦阵】${state.lastJudge.detail}`);
-      if (ok) dodged += 1;
+      if (ok) {
+        dodged += 1;
+        dodgedByDiagram = true;
+      }
     }
   }
 
@@ -929,10 +1346,11 @@ function resolveSlashOnTarget(state: SgsState, attacker: SgsPlayer, target: SgsP
   }
 
   if (dodged >= needed) {
+    const reasonText = dodgedByDiagram && needed === 1 ? '触发【八卦阵】判定红牌闪避' : '被【闪】抵消';
     pushLog(state, `${attacker.name} 的【杀】被 ${target.name} 闪避。`);
-    // 青龙偃月刀追杀
+    setLastAction(state, `${attacker.name} 对 ${target.name} 出【杀】→ ${reasonText}`);
     if (canBladeChase && !isBladeChase && attacker.alive && target.alive) {
-      const hasMoreSlash = attacker.hand.some((c) => canUseAsSlash(attacker, c));
+      const hasMoreSlash = hasAnySlashCard(attacker);
       if (hasMoreSlash) {
         if (attacker.isHuman) {
           state.phase = 'respond';
@@ -950,6 +1368,7 @@ function resolveSlashOnTarget(state: SgsState, attacker: SgsPlayer, target: SgsP
       }
     }
   } else {
+    setLastAction(state, `${attacker.name} 对 ${target.name} 出【杀】→ 命中（-1 血）`);
     applySgsDamage(state, target.id, 1, attacker.id, slashCard);
   }
 }
@@ -958,8 +1377,22 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
   const next = cloneState(state);
   const p = next.players[playerId];
   if (!p || !p.alive || next.phase !== 'play' || next.turn !== playerId) return next;
-  const card = p.hand.find((c) => c.id === cardId);
+
+  const equipSlot = findPlayerEquipSlot(p, cardId);
+  const card = equipSlot ? p.equip[equipSlot] : p.hand.find((c) => c.id === cardId);
   if (!card || !canPlaySgsCard(next, playerId, card, targetId)) return next;
+
+  if (equipSlot) {
+    // Guan Yu Wusheng using equipped red card as Slash
+    if (targetId === undefined) return next;
+    p.equip[equipSlot] = null;
+    const target = next.players[targetId];
+    p.slashesUsed += 1;
+    next.discard.push(card);
+    pushLog(next, `${p.name} 卸下装备区 ${cardLabel(card)} 发动【武圣】，对 ${target.name} 打出【杀】！`);
+    resolveSlashOnTarget(next, p, target, card);
+    return next;
+  }
 
   const useSlashMode =
     asSlash ||
@@ -984,27 +1417,34 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
     const old = p.equip[meta.slot];
     if (old) next.discard.push(old);
     p.equip[meta.slot] = card;
-    pushLog(next, `${p.name} 装备了【${meta.name}】（${cardLabel(card)}）。`);
+    const msg = `${p.name} 装备了【${meta.name}】（${suitText(card.suit)}${rankText(card.rank)}）`;
+    pushLog(next, `${msg}。`);
+    setLastAction(next, msg);
     return next;
   }
 
   if (card.kind === 'peach') {
     p.hp = Math.min(p.maxHp, p.hp + 1);
     next.discard.push(card);
-    pushLog(next, `${p.name} 使用【桃】，回复 1 点体力（当前 ${p.hp}/${p.maxHp}）。`);
+    const msg = `${p.name} 使用【桃】回 1 血（${p.hp}/${p.maxHp}）`;
+    pushLog(next, `${msg}。`);
+    setLastAction(next, msg);
     return next;
   }
 
   if (card.kind === 'exnihilo') {
     next.discard.push(card);
     drawCards(next, p, 2);
-    pushLog(next, `${p.name} 使用【无中生有】，摸 2 张牌。`);
+    const msg = `${p.name} 使用【无中生有】，摸 2 张牌`;
+    pushLog(next, `${msg}。`);
+    setLastAction(next, msg);
     return next;
   }
 
   if (card.kind === 'peachGarden') {
     next.discard.push(card);
     pushLog(next, `${p.name} 使用【桃园结义】，受伤角色各回 1 点体力。`);
+    setLastAction(next, `${p.name} 使用【桃园结义】`);
     for (const pl of next.players) {
       if (pl.alive && pl.hp < pl.maxHp) pl.hp += 1;
     }
@@ -1014,6 +1454,7 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
   if (card.kind === 'harvest') {
     next.discard.push(card);
     pushLog(next, `${p.name} 使用【五谷丰登】，所有存活角色各摸 1 张牌。`);
+    setLastAction(next, `${p.name} 使用【五谷丰登】`);
     for (let step = 0; step < next.players.length; step++) {
       const pl = next.players[(playerId + step) % next.players.length];
       if (pl.alive) drawCards(next, pl, 1);
@@ -1025,10 +1466,20 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
     const target = next.players[targetId];
     next.discard.push(card);
     if (tryAiNullify(next, target.id, '过河拆桥')) return next;
-    const removed = takeOneCardFromTarget(next, target);
+    const options = getSelectableTargetCards(target, true);
+    if (options.length === 0) return next;
+    if (p.isHuman && options.length >= 2) {
+      next.phase = 'respond';
+      next.pending = { type: 'pickTargetCard', action: 'dismantle', playerId: p.id, targetId: target.id };
+      setLastAction(next, `你对 ${target.name} 使用【过河拆桥】，请选择要拆置的牌`);
+      return next;
+    }
+    const removed = p.isHuman ? executeCardPick(next, target, options[0].pick) : takeOneCardFromTarget(next, target);
     if (removed) {
-      next.discard.push(removed);
-      pushLog(next, `${p.name} 对 ${target.name} 使用【过河拆桥】，弃置了【${SGS_CARD_META[removed.kind].name}】。`);
+      next.discard.push(removed.card);
+      const msg = `${p.name} 对 ${target.name} 使用【过河拆桥】，弃置了${removed.zoneLabel}【${SGS_CARD_META[removed.card.kind].name}】`;
+      pushLog(next, `${msg}。`);
+      setLastAction(next, msg);
     }
     return next;
   }
@@ -1037,10 +1488,21 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
     const target = next.players[targetId];
     next.discard.push(card);
     if (tryAiNullify(next, target.id, '顺手牵羊')) return next;
-    const stolen = takeOneCardFromTarget(next, target);
+    const options = getSelectableTargetCards(target, true);
+    if (options.length === 0) return next;
+    if (p.isHuman && options.length >= 2) {
+      next.phase = 'respond';
+      next.pending = { type: 'pickTargetCard', action: 'snatch', playerId: p.id, targetId: target.id };
+      setLastAction(next, `你对 ${target.name} 使用【顺手牵羊】，请选择要顺走的牌`);
+      return next;
+    }
+    const stolen = p.isHuman ? executeCardPick(next, target, options[0].pick) : takeOneCardFromTarget(next, target);
     if (stolen) {
-      p.hand.push(stolen);
-      pushLog(next, `${p.name} 对 ${target.name} 使用【顺手牵羊】，顺走了 1 张牌。`);
+      p.hand.push(stolen.card);
+      const detail = stolen.zoneLabel === '手牌' ? '1 张手牌' : `${stolen.zoneLabel}【${SGS_CARD_META[stolen.card.kind].name}】`;
+      const msg = `${p.name} 对 ${target.name} 使用【顺手牵羊】，顺走了${detail}`;
+      pushLog(next, `${msg}。`);
+      setLastAction(next, msg);
     }
     return next;
   }
@@ -1048,13 +1510,17 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
   if (card.kind === 'indulgence' && targetId !== undefined) {
     const target = next.players[targetId];
     target.judges.push(card);
-    pushLog(next, `${p.name} 对 ${target.name} 置入【乐不思蜀】。`);
+    const msg = `${p.name} 对 ${target.name} 置入【乐不思蜀】`;
+    pushLog(next, `${msg}。`);
+    setLastAction(next, msg);
     return next;
   }
 
   if (card.kind === 'lightning') {
     p.judges.push(card);
-    pushLog(next, `${p.name} 在判定区置入【闪电】。`);
+    const msg = `${p.name} 在判定区置入【闪电】`;
+    pushLog(next, `${msg}。`);
+    setLastAction(next, msg);
     return next;
   }
 
@@ -1063,6 +1529,7 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
     next.discard.push(card);
     if (tryAiNullify(next, target.id, '决斗')) return next;
     pushLog(next, `${p.name} 向 ${target.name} 发起【决斗】！`);
+    setLastAction(next, `${p.name} 向 ${target.name} 发起【决斗】`);
     resolveDuelStep(next, p.id, target.id, target.id, card);
     return next;
   }
@@ -1070,6 +1537,7 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
   if (card.kind === 'barbarians') {
     next.discard.push(card);
     pushLog(next, `${p.name} 使用【南蛮入侵】！所有其他角色需打出【杀】。`);
+    setLastAction(next, `${p.name} 使用【南蛮入侵】`);
     const queue = getOtherAliveIds(next, p.id);
     processAoeQueue(next, 'aoeSlash', p.id, card, queue);
     return next;
@@ -1078,12 +1546,66 @@ export function playSgsCard(state: SgsState, playerId: number, cardId: number, t
   if (card.kind === 'arrows') {
     next.discard.push(card);
     pushLog(next, `${p.name} 使用【万箭齐发】！所有其他角色需打出【闪】。`);
+    setLastAction(next, `${p.name} 使用【万箭齐发】`);
     const queue = getOtherAliveIds(next, p.id);
     processAoeQueue(next, 'aoeDodge', p.id, card, queue);
     return next;
   }
 
   next.discard.push(card);
+  return next;
+}
+
+export function resolveSgsCardPick(state: SgsState, pick: SgsCardZonePick | 'skip'): SgsState {
+  const next = cloneState(state);
+  const pending = next.pending;
+  if (!pending || next.phase !== 'respond') return next;
+
+  if (pending.type === 'pickTargetCard') {
+    const actor = next.players[pending.playerId];
+    const target = next.players[pending.targetId];
+    next.pending = null;
+    next.phase = 'play';
+    if (pick === 'skip' || !actor || !target || !target.alive) return next;
+    const taken = executeCardPick(next, target, pick);
+    if (!taken) return next;
+    if (pending.action === 'dismantle') {
+      next.discard.push(taken.card);
+      const msg = `${actor.name} 对 ${target.name} 使用【过河拆桥】，弃置了${taken.zoneLabel} ${cardLabel(taken.card)}`;
+      pushLog(next, `${msg}。`);
+      setLastAction(next, msg);
+    } else {
+      actor.hand.push(taken.card);
+      const msg = `${actor.name} 对 ${target.name} 使用【顺手牵羊】，顺走了${taken.zoneLabel} ${cardLabel(taken.card)}`;
+      pushLog(next, `${msg}。`);
+      setLastAction(next, msg);
+    }
+    return next;
+  }
+
+  if (pending.type === 'fankui') {
+    const simayi = next.players[pending.playerId];
+    const src = next.players[pending.sourceId];
+    const resumeAoe = pending.resumeAoe;
+    next.pending = null;
+    next.phase = 'play';
+    if (pick !== 'skip' && simayi && simayi.alive && src && src.alive) {
+      const taken = executeCardPick(next, src, pick);
+      if (taken) {
+        simayi.hand.push(taken.card);
+        const msg = `${simayi.name} 发动【反馈】，获得了 ${src.name} 的${taken.zoneLabel} ${cardLabel(taken.card)}`;
+        pushLog(next, `${msg}。`);
+        setLastAction(next, msg);
+      }
+    } else if (simayi) {
+      pushLog(next, `${simayi.name} 放弃发动【反馈】。`);
+    }
+    if (resumeAoe && !isOver(next)) {
+      processAoeQueue(next, resumeAoe.type, resumeAoe.sourceId, resumeAoe.sourceCard, [...resumeAoe.queue]);
+    }
+    return next;
+  }
+
   return next;
 }
 
@@ -1128,7 +1650,8 @@ function processAoeQueue(
         state.discard.push(c);
         pushLog(state, `${target.name} 打出【${SGS_CARD_META[c.kind].name}】抵挡南蛮入侵。`);
       } else {
-        applySgsDamage(state, tid, 1, sourceId, sourceCard);
+        applySgsDamage(state, tid, 1, sourceId, sourceCard, { type, sourceId, sourceCard, queue: [...queue] });
+        if (state.phase === 'respond') return;
       }
     } else {
       let ok = false;
@@ -1156,7 +1679,10 @@ function processAoeQueue(
           ok = true;
         }
       }
-      if (!ok) applySgsDamage(state, tid, 1, sourceId, sourceCard);
+      if (!ok) {
+        applySgsDamage(state, tid, 1, sourceId, sourceCard, { type, sourceId, sourceCard, queue: [...queue] });
+        if (state.phase === 'respond') return;
+      }
     }
   }
 
@@ -1192,12 +1718,48 @@ function resolveDuelStep(
     resolveDuelStep(state, sourceId, targetId, otherId, sourceCard);
   } else {
     pushLog(state, `${responder.name} 无【杀】可出，决斗落败！`);
+    setLastAction(state, `【决斗】${responder.name} 落败，受 1 点伤害`);
     applySgsDamage(state, responderId, 1, otherId, sourceCard);
-    if (!isOver(state)) {
+    if (!isOver(state) && state.phase !== 'respond') {
       state.pending = null;
       state.phase = 'play';
     }
   }
+}
+
+function takeOneSlashForResponse(player: SgsPlayer, cardId?: number): { card: SgsCard; fromEquip: boolean } | null {
+  if (cardId !== undefined) {
+    const hIdx = player.hand.findIndex((c) => c.id === cardId && canUseAsSlash(player, c));
+    if (hIdx !== -1) {
+      const [card] = player.hand.splice(hIdx, 1);
+      return { card, fromEquip: false };
+    }
+    if (player.general.id === 'guanyu') {
+      for (const slot of SGS_EQUIP_SLOTS) {
+        const eq = player.equip[slot];
+        if (eq && eq.id === cardId && isRedSuit(eq.suit)) {
+          player.equip[slot] = null;
+          return { card: eq, fromEquip: true };
+        }
+      }
+    }
+    return null;
+  }
+  const hIdx = player.hand.findIndex((c) => canUseAsSlash(player, c));
+  if (hIdx !== -1) {
+    const [card] = player.hand.splice(hIdx, 1);
+    return { card, fromEquip: false };
+  }
+  if (player.general.id === 'guanyu') {
+    for (const slot of SGS_EQUIP_SLOTS) {
+      const eq = player.equip[slot];
+      if (eq && isRedSuit(eq.suit)) {
+        player.equip[slot] = null;
+        return { card: eq, fromEquip: true };
+      }
+    }
+  }
+  return null;
 }
 
 export function respondSgsPrompt(
@@ -1233,7 +1795,10 @@ export function respondSgsPrompt(
             next.pending = null;
             next.phase = 'play';
             pushLog(next, '你成功闪避了本次【杀】。');
+            setLastAction(next, `${attacker.name} 对你出【杀】→ 触发【八卦阵】判定 ${suitText(judged.suit)}${rankText(judged.rank)} 闪避！`);
           }
+        } else {
+          setLastAction(next, `【八卦阵】判定 ${suitText(judged.suit)}${rankText(judged.rank)}（黑色）失效`);
         }
       }
       return next;
@@ -1252,7 +1817,7 @@ export function respondSgsPrompt(
         if (pending.dodgedSoFar >= pending.needed) {
           next.pending = null;
           next.phase = 'play';
-          // AI blade chase
+          setLastAction(next, `${attacker.name} 对你出【杀】→ 被你的【闪】抵消`);
           if (pending.canBladeChase && !attacker.isHuman && attacker.alive && target.alive) {
             const sIdx = attacker.hand.findIndex((c) => canUseAsSlash(attacker, c));
             if (sIdx !== -1) {
@@ -1267,9 +1832,9 @@ export function respondSgsPrompt(
       }
     }
 
-    // skip / take damage
     next.pending = null;
     next.phase = 'play';
+    setLastAction(next, `${attacker.name} 对你出【杀】→ 命中（-${pending.damage} 血）`);
     applySgsDamage(next, target.id, pending.damage, attacker.id, pending.sourceCard);
     return next;
   }
@@ -1280,18 +1845,15 @@ export function respondSgsPrompt(
     next.pending = null;
     next.phase = 'play';
     if (action === 'play') {
-      const idx =
-        cardId !== undefined
-          ? attacker.hand.findIndex((c) => c.id === cardId && canUseAsSlash(attacker, c))
-          : attacker.hand.findIndex((c) => canUseAsSlash(attacker, c));
-      if (idx !== -1) {
-        const [chase] = attacker.hand.splice(idx, 1);
-        next.discard.push(chase);
-        pushLog(next, `你发动【青龙偃月刀】，对 ${target.name} 追出一张【杀】！`);
-        resolveSlashOnTarget(next, attacker, target, chase, true);
+      const taken = takeOneSlashForResponse(attacker, cardId);
+      if (taken) {
+        next.discard.push(taken.card);
+        pushLog(next, `你发动【青龙偃月刀】，对 ${target.name} 追出一张【杀】${taken.fromEquip ? '（装备武圣）' : ''}！`);
+        resolveSlashOnTarget(next, attacker, target, taken.card, true);
       }
     } else {
       pushLog(next, '你放弃了青龙偃月刀追杀。');
+      setLastAction(next, '你放弃了【青龙偃月刀】追杀');
     }
     return next;
   }
@@ -1305,25 +1867,32 @@ export function respondSgsPrompt(
         const [nc] = target.hand.splice(nIdx, 1);
         next.discard.push(nc);
         pushLog(next, '你打出【无懈可击】，抵消了南蛮入侵！');
+        setLastAction(next, '你用【无懈可击】抵消了南蛮入侵');
         next.pending = null;
         processAoeQueue(next, 'aoeSlash', pending.sourceId, pending.sourceCard, queue);
         return next;
       }
     }
     if (action === 'play') {
-      const idx = target.hand.findIndex((c) => canUseAsSlash(target, c));
-      if (idx !== -1) {
-        const [c] = target.hand.splice(idx, 1);
-        next.discard.push(c);
-        pushLog(next, `你打出【${SGS_CARD_META[c.kind].name}】抵挡南蛮入侵。`);
+      const taken = takeOneSlashForResponse(target, cardId);
+      if (taken) {
+        next.discard.push(taken.card);
+        pushLog(next, `你打出${taken.fromEquip ? '装备区' : ''}【${SGS_CARD_META[taken.card.kind].name}】抵挡南蛮入侵。`);
+        setLastAction(next, '你打出【杀】抵挡了南蛮入侵');
         next.pending = null;
         processAoeQueue(next, 'aoeSlash', pending.sourceId, pending.sourceCard, queue);
         return next;
       }
     }
     next.pending = null;
-    applySgsDamage(next, target.id, 1, pending.sourceId, pending.sourceCard);
-    if (!isOver(next)) {
+    setLastAction(next, '你未打出【杀】，受到南蛮入侵 1 点伤害');
+    applySgsDamage(next, target.id, 1, pending.sourceId, pending.sourceCard, {
+      type: 'aoeSlash',
+      sourceId: pending.sourceId,
+      sourceCard: pending.sourceCard,
+      queue,
+    });
+    if (!isOver(next) && next.phase !== 'respond') {
       processAoeQueue(next, 'aoeSlash', pending.sourceId, pending.sourceCard, queue);
     }
     return next;
@@ -1338,6 +1907,7 @@ export function respondSgsPrompt(
         const [nc] = target.hand.splice(nIdx, 1);
         next.discard.push(nc);
         pushLog(next, '你打出【无懈可击】，抵消了万箭齐发！');
+        setLastAction(next, '你用【无懈可击】抵消了万箭齐发');
         next.pending = null;
         processAoeQueue(next, 'aoeDodge', pending.sourceId, pending.sourceCard, queue);
         return next;
@@ -1358,6 +1928,7 @@ export function respondSgsPrompt(
         };
         pushLog(next, `你触发【八卦阵】${next.lastJudge.detail}`);
         if (ok) {
+          setLastAction(next, `【八卦阵】判定 ${suitText(judged.suit)}${rankText(judged.rank)} 躲过万箭齐发！`);
           next.pending = null;
           processAoeQueue(next, 'aoeDodge', pending.sourceId, pending.sourceCard, queue);
         }
@@ -1370,14 +1941,21 @@ export function respondSgsPrompt(
         const [c] = target.hand.splice(idx, 1);
         next.discard.push(c);
         pushLog(next, `你打出【${SGS_CARD_META[c.kind].name}】躲过万箭齐发。`);
+        setLastAction(next, '你打出【闪】躲过了万箭齐发');
         next.pending = null;
         processAoeQueue(next, 'aoeDodge', pending.sourceId, pending.sourceCard, queue);
         return next;
       }
     }
     next.pending = null;
-    applySgsDamage(next, target.id, 1, pending.sourceId, pending.sourceCard);
-    if (!isOver(next)) {
+    setLastAction(next, '你未打出【闪】，受到万箭齐发 1 点伤害');
+    applySgsDamage(next, target.id, 1, pending.sourceId, pending.sourceCard, {
+      type: 'aoeDodge',
+      sourceId: pending.sourceId,
+      sourceCard: pending.sourceCard,
+      queue,
+    });
+    if (!isOver(next) && next.phase !== 'respond') {
       processAoeQueue(next, 'aoeDodge', pending.sourceId, pending.sourceCard, queue);
     }
     return next;
@@ -1392,17 +1970,17 @@ export function respondSgsPrompt(
         const [nc] = responder.hand.splice(nIdx, 1);
         next.discard.push(nc);
         pushLog(next, '你打出【无懈可击】，抵消了决斗！');
+        setLastAction(next, '你用【无懈可击】抵消了决斗');
         next.pending = null;
         next.phase = 'play';
         return next;
       }
     }
     if (action === 'play') {
-      const idx = responder.hand.findIndex((c) => canUseAsSlash(responder, c));
-      if (idx !== -1) {
-        const [c] = responder.hand.splice(idx, 1);
-        next.discard.push(c);
-        pushLog(next, `你在决斗中打出【${SGS_CARD_META[c.kind].name}】。`);
+      const taken = takeOneSlashForResponse(responder, cardId);
+      if (taken) {
+        next.discard.push(taken.card);
+        pushLog(next, `你在决斗中打出${taken.fromEquip ? '装备区' : ''}【${SGS_CARD_META[taken.card.kind].name}】。`);
         next.pending = null;
         resolveDuelStep(next, pending.sourceId, pending.targetId, otherId, pending.sourceCard);
         return next;
@@ -1410,6 +1988,7 @@ export function respondSgsPrompt(
     }
     next.pending = null;
     next.phase = 'play';
+    setLastAction(next, '你在【决斗】中落败，受到 1 点伤害');
     applySgsDamage(next, responder.id, 1, otherId, pending.sourceCard);
     return next;
   }
@@ -1431,37 +2010,44 @@ export function useSgsActiveSkill(
     const ids = options?.cardIds && options.cardIds.length > 0 ? options.cardIds : p.hand.map((c) => c.id);
     if (ids.length === 0) return next;
     let count = 0;
+    let equipCount = 0;
     for (const id of ids) {
-      const removed = removeFromHand(p, id);
+      const removed = removeFromHandOrEquip(p, id);
       if (removed) {
-        next.discard.push(removed);
+        next.discard.push(removed.card);
         count += 1;
+        if (removed.from !== 'hand') equipCount += 1;
       }
     }
     if (count > 0) {
       drawCards(next, p, count);
       p.skillUsed = true;
-      pushLog(next, `${p.name} 发动【制衡】，弃 ${count} 张牌并摸 ${count} 张牌。`);
+      const eqNote = equipCount > 0 ? `（含 ${equipCount} 张装备）` : '';
+      const msg = `${p.name} 发动【制衡】，弃 ${count} 张牌${eqNote}并摸 ${count} 张牌`;
+      pushLog(next, `${msg}。`);
+      setLastAction(next, msg);
     }
     return next;
   }
 
   if (p.general.id === 'huatuo') {
-    const redCardId = options?.cardIds?.[0] ?? p.hand.find((c) => isRedSuit(c.suit))?.id;
+    // Official standard rule: discard ANY 1 hand card (not limited to red, and ONLY hand card, NOT equip)
+    const handCardId = options?.cardIds?.[0] ?? p.hand[0]?.id;
     const target = next.players[options?.targetId ?? playerId];
-    if (redCardId === undefined || !target || !target.alive || target.hp >= target.maxHp) return next;
-    const card = p.hand.find((c) => c.id === redCardId);
-    if (!card || !isRedSuit(card.suit)) return next;
-    removeFromHand(p, redCardId);
+    if (handCardId === undefined || !target || !target.alive || target.hp >= target.maxHp) return next;
+    const card = p.hand.find((c) => c.id === handCardId);
+    if (!card) return next;
+    removeFromHand(p, handCardId);
     next.discard.push(card);
     target.hp = Math.min(target.maxHp, target.hp + 1);
     p.skillUsed = true;
-    pushLog(next, `${p.name} 发动【青囊】，弃 ${cardLabel(card)} 为 ${target.name} 回复 1 点体力。`);
+    const msg = `${p.name} 发动【青囊】，弃手牌 ${cardLabel(card)} 为 ${target.name} 回复 1 点体力`;
+    pushLog(next, `${msg}。`);
+    setLastAction(next, msg);
     return next;
   }
 
   if (p.general.id === 'liubei') {
-    // Either give 1 card to an ally OR discard 2 cards to heal 1 HP
     if (options?.targetId !== undefined && options.targetId !== playerId && options.cardIds?.[0] !== undefined) {
       const target = next.players[options.targetId];
       if (!target || !target.alive) return next;
@@ -1469,7 +2055,9 @@ export function useSgsActiveSkill(
       if (given) {
         target.hand.push(given);
         p.skillUsed = true;
-        pushLog(next, `${p.name} 发动【仁德】，分给 ${target.name} 1 张手牌。`);
+        const msg = `${p.name} 发动【仁德】，分给 ${target.name} 1 张手牌`;
+        pushLog(next, `${msg}。`);
+        setLastAction(next, msg);
       }
       return next;
     }
@@ -1486,7 +2074,9 @@ export function useSgsActiveSkill(
       if (removedCount === 2) {
         p.hp = Math.min(p.maxHp, p.hp + 1);
         p.skillUsed = true;
-        pushLog(next, `${p.name} 发动【仁德】，弃 2 张手牌回复 1 点体力。`);
+        const msg = `${p.name} 发动【仁德】，弃 2 张手牌回复 1 点体力`;
+        pushLog(next, `${msg}。`);
+        setLastAction(next, msg);
       }
     }
     return next;
@@ -1501,6 +2091,7 @@ export function endSgsPlayPhase(state: SgsState): SgsState {
   const p = next.players[next.turn];
   if (p.isHuman && p.hand.length > handLimit(p)) {
     next.phase = 'discard';
+    setLastAction(next, `进入弃牌阶段（需弃置 ${p.hand.length - handLimit(p)} 张）`);
     return next;
   }
   autoDiscardToLimit(next, p);
@@ -1525,8 +2116,13 @@ export function discardSgsCard(state: SgsState, cardId: number): SgsState {
 function chooseAiTarget(state: SgsState, ai: SgsPlayer, candidates: SgsPlayer[]): SgsPlayer | null {
   if (candidates.length === 0) return null;
   const enemies = candidates.filter((c) => !isAlly(ai, c));
+  if (state.mode === '3v3') {
+    if (enemies.length === 0) return null;
+    const enemyLord = enemies.find((c) => c.role === 'lord');
+    if (enemyLord && enemyLord.hp <= 2) return enemyLord;
+    return [...enemies].sort((a, b) => a.hp - b.hp)[0];
+  }
   const pool = enemies.length > 0 ? enemies : candidates;
-  // Rebels prefer lord; others prefer lowest HP enemy
   if (ai.role === 'rebel') {
     const lord = pool.find((c) => c.role === 'lord');
     if (lord) return lord;
@@ -1534,128 +2130,124 @@ function chooseAiTarget(state: SgsState, ai: SgsPlayer, candidates: SgsPlayer[])
   return [...pool].sort((a, b) => a.hp - b.hp)[0];
 }
 
-export function stepAiSgsTurn(state: SgsState): SgsState {
+export function stepAiSgsAction(state: SgsState): SgsState {
   let next = cloneState(state);
   if (next.phase !== 'play') return next;
   const ai = next.players[next.turn];
   if (!ai || ai.isHuman || !ai.alive) return next;
 
-  // Use Sun Quan / Huatuo / Liu Bei active skill
+  const steps = next.aiStepsThisTurn ?? 0;
+  if (steps >= 6) {
+    return endSgsPlayPhase(next);
+  }
+  next.aiStepsThisTurn = steps + 1;
+
+  // 0. Active skill (1 action)
   if (!ai.skillUsed) {
-    if (ai.general.id === 'huatuo' && ai.hp < ai.maxHp && ai.hand.some((c) => isRedSuit(c.suit))) {
-      next = useSgsActiveSkill(next, ai.id, { targetId: ai.id });
+    if (ai.general.id === 'huatuo' && ai.hand.length > 0) {
+      const injuredAllies = next.players
+        .filter((t) => t.alive && isAlly(ai, t) && t.hp < t.maxHp)
+        .sort((a, b) => a.hp - b.hp);
+      if (injuredAllies.length > 0) {
+        return useSgsActiveSkill(next, ai.id, { targetId: injuredAllies[0].id });
+      }
     } else if (ai.general.id === 'sunquan' && ai.hand.length >= 2) {
       const junk = ai.hand.filter((c) => c.kind !== 'peach' && c.kind !== 'dodge').map((c) => c.id);
-      if (junk.length > 0) next = useSgsActiveSkill(next, ai.id, { cardIds: junk });
+      if (junk.length > 0) return useSgsActiveSkill(next, ai.id, { cardIds: junk });
     } else if (ai.general.id === 'liubei' && ai.hp < ai.maxHp && ai.hand.length >= 3) {
-      next = useSgsActiveSkill(next, ai.id);
+      return useSgsActiveSkill(next, ai.id);
     }
   }
 
-  // Play up to 6 actions in one turn, pausing if human needs to respond
-  for (let step = 0; step < 6; step++) {
-    if (next.phase !== 'play' || next.turn !== ai.id) return next;
-    const curAi = next.players[ai.id];
-    if (!curAi.alive) return next;
+  // 1. Peach if wounded
+  const peach = ai.hand.find((c) => c.kind === 'peach' && ai.hp < ai.maxHp);
+  if (peach) return playSgsCard(next, ai.id, peach.id);
 
-    // 1. Peach if wounded
-    const peach = curAi.hand.find((c) => c.kind === 'peach' && curAi.hp < curAi.maxHp);
-    if (peach) {
-      next = playSgsCard(next, curAi.id, peach.id);
-      continue;
-    }
+  // 2. Ex Nihilo / Harvest / Peach Garden (if wounded)
+  const utility = ai.hand.find(
+    (c) =>
+      c.kind === 'exnihilo' ||
+      c.kind === 'harvest' ||
+      (c.kind === 'peachGarden' && ai.hp < ai.maxHp),
+  );
+  if (utility) return playSgsCard(next, ai.id, utility.id);
 
-    // 2. Ex Nihilo / Harvest / Peach Garden (if wounded)
-    const utility = curAi.hand.find(
-      (c) =>
-        c.kind === 'exnihilo' ||
-        c.kind === 'harvest' ||
-        (c.kind === 'peachGarden' && curAi.hp < curAi.maxHp),
+  // 3. Equip
+  const equip = ai.hand.find((c) => SGS_CARD_META[c.kind].category === 'equip');
+  if (equip) return playSgsCard(next, ai.id, equip.id);
+
+  // 4. Indulgence on enemy
+  const indulg = ai.hand.find((c) => c.kind === 'indulgence');
+  if (indulg) {
+    const cands = next.players.filter((t) => t.alive && t.id !== ai.id && !t.judges.some((j) => j.kind === 'indulgence'));
+    const tgt = chooseAiTarget(next, ai, cands);
+    if (tgt) return playSgsCard(next, ai.id, indulg.id, tgt.id);
+  }
+
+  // 5. Snatch / Dismantle (help ally remove judge card first, otherwise target enemy)
+  const snatch = ai.hand.find((c) => c.kind === 'snatch');
+  if (snatch) {
+    const allyWithJudge = next.players.find(
+      (t) => t.alive && t.id !== ai.id && isAlly(ai, t) && seatDistance(next, ai.id, t.id) <= 1 && t.judges.length > 0,
     );
-    if (utility) {
-      next = playSgsCard(next, curAi.id, utility.id);
-      continue;
-    }
-
-    // 3. Equip
-    const equip = curAi.hand.find((c) => SGS_CARD_META[c.kind].category === 'equip');
-    if (equip) {
-      next = playSgsCard(next, curAi.id, equip.id);
-      continue;
-    }
-
-    // 4. Indulgence on enemy
-    const indulg = curAi.hand.find((c) => c.kind === 'indulgence');
-    if (indulg) {
-      const cands = next.players.filter((t) => t.alive && t.id !== curAi.id && !t.judges.some((j) => j.kind === 'indulgence'));
-      const tgt = chooseAiTarget(next, curAi, cands);
-      if (tgt) {
-        next = playSgsCard(next, curAi.id, indulg.id, tgt.id);
-        continue;
-      }
-    }
-
-    // 5. Snatch / Dismantle
-    const snatch = curAi.hand.find((c) => c.kind === 'snatch');
-    if (snatch) {
-      const cands = next.players.filter(
-        (t) => t.alive && t.id !== curAi.id && seatDistance(next, curAi.id, t.id) <= 1 && hasAnyCardOnField(t),
-      );
-      const tgt = chooseAiTarget(next, curAi, cands);
-      if (tgt) {
-        next = playSgsCard(next, curAi.id, snatch.id, tgt.id);
-        continue;
-      }
-    }
-    const dism = curAi.hand.find((c) => c.kind === 'dismantle');
-    if (dism) {
-      const cands = next.players.filter((t) => t.alive && t.id !== curAi.id && hasAnyCardOnField(t));
-      const tgt = chooseAiTarget(next, curAi, cands);
-      if (tgt) {
-        next = playSgsCard(next, curAi.id, dism.id, tgt.id);
-        continue;
-      }
-    }
-
-    // 6. AOE or Duel
-    const aoe = curAi.hand.find((c) => c.kind === 'barbarians' || c.kind === 'arrows');
-    if (aoe) {
-      next = playSgsCard(next, curAi.id, aoe.id);
-      if (next.phase !== 'play') return next;
-      continue;
-    }
-
-    const duel = curAi.hand.find((c) => c.kind === 'duel');
-    if (duel && curAi.hand.filter((c) => canUseAsSlash(curAi, c)).length >= 1) {
-      const cands = next.players.filter(
-        (t) => t.alive && t.id !== curAi.id && !(t.general.id === 'zhugeliang' && t.hand.length === 0),
-      );
-      const tgt = chooseAiTarget(next, curAi, cands);
-      if (tgt) {
-        next = playSgsCard(next, curAi.id, duel.id, tgt.id);
-        if (next.phase !== 'play') return next;
-        continue;
-      }
-    }
-
-    // 7. Slash
-    if (curAi.slashesUsed < maxSlashesPerTurn(curAi)) {
-      const slash = curAi.hand.find((c) => canUseAsSlash(curAi, c));
-      if (slash) {
-        const cands = next.players.filter((t) => canSlashTarget(next, curAi, t.id));
-        const tgt = chooseAiTarget(next, curAi, cands);
-        if (tgt) {
-          next = playSgsCard(next, curAi.id, slash.id, tgt.id, true);
-          if (next.phase !== 'play') return next;
-          continue;
-        }
-      }
-    }
-
-    break;
+    if (allyWithJudge) return playSgsCard(next, ai.id, snatch.id, allyWithJudge.id);
+    const cands = next.players.filter(
+      (t) => t.alive && t.id !== ai.id && seatDistance(next, ai.id, t.id) <= 1 && hasAnyCardOnField(t),
+    );
+    const tgt = chooseAiTarget(next, ai, cands);
+    if (tgt) return playSgsCard(next, ai.id, snatch.id, tgt.id);
+  }
+  const dism = ai.hand.find((c) => c.kind === 'dismantle');
+  if (dism) {
+    const allyWithJudge = next.players.find(
+      (t) => t.alive && t.id !== ai.id && isAlly(ai, t) && t.judges.length > 0,
+    );
+    if (allyWithJudge) return playSgsCard(next, ai.id, dism.id, allyWithJudge.id);
+    const cands = next.players.filter((t) => t.alive && t.id !== ai.id && hasAnyCardOnField(t));
+    const tgt = chooseAiTarget(next, ai, cands);
+    if (tgt) return playSgsCard(next, ai.id, dism.id, tgt.id);
   }
 
-  if (next.phase === 'play' && next.turn === ai.id) {
+  // 6. AOE or Duel
+  const aoe = ai.hand.find((c) => c.kind === 'barbarians' || c.kind === 'arrows');
+  if (aoe) return playSgsCard(next, ai.id, aoe.id);
+
+  const duel = ai.hand.find((c) => c.kind === 'duel');
+  if (duel && ai.hand.filter((c) => canUseAsSlash(ai, c)).length >= 1) {
+    const cands = next.players.filter(
+      (t) => t.alive && t.id !== ai.id && !(t.general.id === 'zhugeliang' && t.hand.length === 0),
+    );
+    const tgt = chooseAiTarget(next, ai, cands);
+    if (tgt) return playSgsCard(next, ai.id, duel.id, tgt.id);
+  }
+
+  // 7. Slash
+  if (ai.slashesUsed < maxSlashesPerTurn(ai)) {
+    const slash = ai.hand.find((c) => canUseAsSlash(ai, c));
+    if (slash) {
+      const cands = next.players.filter((t) => canSlashTarget(next, ai, t.id));
+      const tgt = chooseAiTarget(next, ai, cands);
+      if (tgt) return playSgsCard(next, ai.id, slash.id, tgt.id, true);
+    }
+  }
+
+  // No more actions -> end play phase
+  return endSgsPlayPhase(next);
+}
+
+export function stepAiSgsTurn(state: SgsState): SgsState {
+  let next = cloneState(state);
+  if (next.phase !== 'play') return next;
+  const aiId = next.turn;
+  const ai = next.players[aiId];
+  if (!ai || ai.isHuman || !ai.alive) return next;
+
+  for (let step = 0; step < 8; step++) {
+    if (next.phase !== 'play' || next.turn !== aiId) return next;
+    next = stepAiSgsAction(next);
+  }
+
+  if (next.phase === 'play' && next.turn === aiId) {
     next = endSgsPlayPhase(next);
   }
   return next;
@@ -1682,7 +2274,7 @@ export function loadSgsState(): SgsState | null {
       parsed.players.length < 2 ||
       !Array.isArray(parsed.deck) ||
       !Array.isArray(parsed.log) ||
-      (parsed.mode !== 'five' && parsed.mode !== 'duel')
+      (parsed.mode !== 'five' && parsed.mode !== 'eight' && parsed.mode !== '3v3' && parsed.mode !== 'duel')
     ) {
       return null;
     }
